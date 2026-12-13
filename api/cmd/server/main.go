@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-chi/httprate"
 	"github.com/google/uuid"
 
 	"jiecai.com/api/internal/auth"
@@ -59,6 +60,10 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
+	// RealIP rewrites RemoteAddr when X-Forwarded-For / X-Real-IP is present
+	// (Render / Next proxy). ClientIPFromRemoteAddr then stores that peer for
+	// httprate keys. IPv6 clients are bucketed by /64 via CanonicalizeIP.
+	r.Use(chimw.ClientIPFromRemoteAddr)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
 	origins := allowedOrigins()
@@ -90,16 +95,17 @@ func main() {
 	})
 
 	r.Route("/api", func(api chi.Router) {
-		api.Post("/auth/register", s.handleRegister)
-		api.Post("/auth/login", s.handleLogin)
+		// Per-route limiters (separate counters). Auth is stricter than form posts.
+		api.With(limitByClientIP(10, time.Minute)).Post("/auth/register", s.handleRegister)
+		api.With(limitByClientIP(10, time.Minute)).Post("/auth/login", s.handleLogin)
 		api.Post("/auth/google", s.handleGoogle)
 		api.Get("/auth/wechat/status", s.handleWeChatStatus)
 		api.Get("/auth/wechat/start", s.handleWeChatStart)
 		api.Get("/auth/wechat/callback", s.handleWeChatCallback)
 		api.Post("/auth/wechat", s.handleWeChatDemo)
-		api.Post("/help-requests", s.handleCreateHelp)
+		api.With(limitByClientIP(10, time.Minute)).Post("/help-requests", s.handleCreateHelp)
 		api.Get("/feature-requests", s.handleListFeatureRequests)
-		api.Post("/feature-requests", s.handleCreateFeatureRequest)
+		api.With(limitByClientIP(20, time.Minute)).Post("/feature-requests", s.handleCreateFeatureRequest)
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(s.requireAuth)
@@ -586,4 +592,20 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// limitByClientIP returns middleware that caps requests per client IP.
+// Each call builds its own limiter so routes do not share a counter.
+func limitByClientIP(requestLimit int, windowLength time.Duration) func(http.Handler) http.Handler {
+	return httprate.LimitBy(requestLimit, windowLength, clientIPKey, httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusTooManyRequests, "请求过于频繁，请稍后再试")
+	}))
+}
+
+func clientIPKey(r *http.Request) (string, error) {
+	ip := chimw.GetClientIP(r.Context())
+	if ip == "" {
+		ip = r.RemoteAddr
+	}
+	return httprate.CanonicalizeIP(ip), nil
 }

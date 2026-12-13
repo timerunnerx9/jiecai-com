@@ -61,6 +61,17 @@ exits unless `DATABASE_URL` is set.
 | `GET /health/ready` | `SELECT COUNT(*) FROM feature_requests`. Proves Postgres and the migrated schema. |
 | `GET /api/feature-requests` | Existing public list of the same table. |
 
+## Rate limits
+
+Per-client-IP limits via [`httprate`](https://github.com/go-chi/httprate) (separate counters per route). Over limit returns `429` with `{"error":"..."}`.
+
+| Path | Limit |
+|------|-------|
+| `POST /api/auth/login` | 10 / minute |
+| `POST /api/auth/register` | 10 / minute |
+| `POST /api/help-requests` | 10 / minute |
+| `POST /api/feature-requests` | 20 / minute |
+
 ## Env
 
 | Variable | Purpose |
