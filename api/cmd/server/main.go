@@ -31,6 +31,10 @@ type server struct {
 }
 
 func main() {
+	if err := requirePostgresOnRender(); err != nil {
+		log.Fatal(err)
+	}
+
 	st, err := store.OpenFromEnv(filepath.Join(".", "jiecai.db"))
 	if err != nil {
 		log.Fatalf("open db: %v", err)
@@ -57,8 +61,10 @@ func main() {
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
+	origins := allowedOrigins()
+	log.Printf("cors origins=%s", strings.Join(origins, ","))
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "http://127.0.0.1:3000"},
+		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PATCH", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
 		AllowCredentials: true,
@@ -67,6 +73,20 @@ func main() {
 
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/health/ready", func(w http.ResponseWriter, _ *http.Request) {
+		if err := s.store.Ping(); err != nil {
+			log.Printf("health ready: %v", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"status": "unavailable",
+				"db":     s.store.Driver(),
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{
+			"status": "ok",
+			"db":     s.store.Driver(),
+		})
 	})
 
 	r.Route("/api", func(api chi.Router) {
@@ -99,14 +119,71 @@ func main() {
 		})
 	})
 
-	addr := os.Getenv("JIECAI_ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
+	addr := listenAddr()
 	log.Printf("jiecai api listening on %s (driver=%s)", addr, st.Driver())
 	if err := http.ListenAndServe(addr, r); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// listenAddr uses JIECAI_ADDR when it is set, so a local override stays on
+// :8080 even if PORT is present. Render does not set JIECAI_ADDR; it injects
+// PORT, and that becomes the bind address. With neither variable, the process
+// listens on :8080.
+func listenAddr() string {
+	if addr := strings.TrimSpace(os.Getenv("JIECAI_ADDR")); addr != "" {
+		return addr
+	}
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		return ":8080"
+	}
+	if strings.Contains(port, ":") {
+		return port
+	}
+	return ":" + port
+}
+
+// allowedOrigins reads JIECAI_CORS_ORIGINS (comma-separated). When unset, the
+// browser may call the API from local Next and from the Vercel site. The
+// same-origin Next rewrite does not need CORS.
+func allowedOrigins() []string {
+	const fallback = "http://localhost:3000,http://127.0.0.1:3000,https://jiecai-com.vercel.app"
+	raw := strings.TrimSpace(os.Getenv("JIECAI_CORS_ORIGINS"))
+	if raw == "" {
+		raw = fallback
+	}
+	var out []string
+	seen := make(map[string]struct{})
+	for _, part := range strings.Split(raw, ",") {
+		origin := strings.TrimRight(strings.TrimSpace(part), "/")
+		if origin == "" {
+			continue
+		}
+		if _, ok := seen[origin]; ok {
+			continue
+		}
+		seen[origin] = struct{}{}
+		out = append(out, origin)
+	}
+	if len(out) == 0 {
+		return []string{
+			"http://localhost:3000",
+			"http://127.0.0.1:3000",
+			"https://jiecai-com.vercel.app",
+		}
+	}
+	return out
+}
+
+// Render's disk is wiped on restart and on idle spin-down. SQLite would drop
+// help requests. The process must have DATABASE_URL there.
+func requirePostgresOnRender() error {
+	onRender := strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true")
+	if onRender && strings.TrimSpace(os.Getenv("DATABASE_URL")) == "" {
+		return errors.New("DATABASE_URL is required on Render; the disk is ephemeral, so do not use SQLite")
+	}
+	return nil
 }
 
 func (s *server) requireAuth(next http.Handler) http.Handler {

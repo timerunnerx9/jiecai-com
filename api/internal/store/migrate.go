@@ -7,6 +7,10 @@ import (
 	"strings"
 )
 
+// migrationFS is the only schema the process applies. api/migrations/ is a
+// duplicate copy and is not read. With DATABASE_URL set, files in this
+// directory run in name order on startup and are recorded in schema_migrations.
+//
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
@@ -43,13 +47,21 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 		if err != nil {
 			return err
 		}
+		// pgx prepares each Exec, and Postgres rejects multiple commands in one
+		// prepared statement. The embedded files are multi-statement.
+		stmts := splitSQL(string(body))
+		if len(stmts) == 0 {
+			return fmt.Errorf("apply %s: no statements", name)
+		}
 		tx, err := s.db.Begin()
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(string(body)); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("apply %s: %w", name, err)
+		for _, stmt := range stmts {
+			if _, err := tx.Exec(stmt); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("apply %s: %w", name, err)
+			}
 		}
 		if _, err := tx.Exec(`INSERT INTO schema_migrations (version) VALUES ($1)`, name); err != nil {
 			_ = tx.Rollback()
