@@ -18,6 +18,7 @@ export default function VolunteerPage() {
   const [city, setCity] = useState("");
   const [languages, setLanguages] = useState("中文, English");
   const [bio, setBio] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,6 +44,10 @@ export default function VolunteerPage() {
     e.preventDefault();
     if (!token) return;
     setError("");
+    if (!agreed) {
+      setError("请先阅读并同意志愿者职责与限制");
+      return;
+    }
     if (!state) {
       setError("请选择可协助的州 / 地区");
       return;
@@ -164,9 +169,29 @@ export default function VolunteerPage() {
             />
           </label>
 
+          <label className="flex items-start gap-3 text-sm leading-6 text-[var(--navy)]">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              required
+            />
+            <span>
+              我已阅读并同意
+              <Link href="/volunteers" className="mx-1 font-semibold text-[var(--accent)] underline-offset-2 hover:underline">
+                志愿者职责与限制
+              </Link>
+            </span>
+          </label>
+
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
 
-          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={submitting}>
+          <button
+            type="submit"
+            className="btn-primary w-full sm:w-auto"
+            disabled={submitting || !agreed}
+          >
             {submitting ? "提交中…" : "成为志愿者"}
           </button>
         </form>
