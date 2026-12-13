@@ -80,7 +80,7 @@ export default function VolunteerWorkspacePage() {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace("/");
+      router.replace("/login?next=/volunteer/dashboard");
       return;
     }
     if (!loading && user && !user.isVolunteer) {

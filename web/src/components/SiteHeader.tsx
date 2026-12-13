@@ -14,13 +14,29 @@ export function SiteHeader() {
   const { t, locale, availableLocales, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
 
+  // Public recruitment stays at /volunteers; signed-in users go to signup/workspace.
+  const volunteerHref = user
+    ? user.isVolunteer
+      ? "/volunteer/dashboard"
+      : "/volunteer"
+    : "/volunteers";
+
   const nav = [
-    { href: "/", label: t("navHome") },
-    { href: "/about", label: t("navAbout") },
-    { href: "/volunteers", label: t("navVolunteer") },
-    ...(user ? [{ href: "/help/mine", label: t("navMyHelp") }] : []),
-    { href: "/faq", label: t("navFaq") },
-    { href: "/privacy", label: t("navPrivacy") },
+    { href: "/", label: t("navHome"), active: pathname === "/" },
+    { href: "/about", label: t("navAbout"), active: pathname === "/about" },
+    {
+      href: volunteerHref,
+      label: t("navVolunteer"),
+      active:
+        pathname === "/volunteers" ||
+        pathname === "/volunteer" ||
+        pathname.startsWith("/volunteer/"),
+    },
+    ...(user
+      ? [{ href: "/help/mine", label: t("navMyHelp"), active: pathname === "/help/mine" }]
+      : []),
+    { href: "/faq", label: t("navFaq"), active: pathname === "/faq" },
+    { href: "/privacy", label: t("navPrivacy"), active: pathname === "/privacy" },
   ];
 
   useEffect(() => {
@@ -84,10 +100,10 @@ export function SiteHeader() {
         <nav className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
           {nav.map((item) => (
             <Link
-              key={item.href}
+              key={`${item.label}-${item.href}`}
               href={item.href}
               className="nav-link whitespace-nowrap"
-              data-active={pathname === item.href ? "true" : "false"}
+              data-active={item.active ? "true" : "false"}
             >
               {item.label}
             </Link>
@@ -105,7 +121,7 @@ export function SiteHeader() {
           <a href="mailto:hello@jiecai.com" className="btn-primary text-sm">
             {t("contact")}
           </a>
-          {user && (
+          {user ? (
             <button
               type="button"
               className="btn-ghost px-2 py-1 text-sm"
@@ -116,6 +132,13 @@ export function SiteHeader() {
             >
               {t("logout")}
             </button>
+          ) : (
+            <Link
+              href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+              className="btn-ghost px-2 py-1 text-sm"
+            >
+              {t("login")}
+            </Link>
           )}
         </div>
 
@@ -150,10 +173,10 @@ export function SiteHeader() {
           <nav className="shell flex flex-col gap-1 py-3">
             {nav.map((item) => (
               <Link
-                key={item.href}
+                key={`${item.label}-${item.href}`}
                 href={item.href}
                 className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
-                data-active={pathname === item.href ? "true" : "false"}
+                data-active={item.active ? "true" : "false"}
               >
                 {item.label}
               </Link>
@@ -169,7 +192,7 @@ export function SiteHeader() {
               <a href="mailto:hello@jiecai.com" className="btn-primary w-full">
                 {t("contact")}
               </a>
-              {user && (
+              {user ? (
                 <button
                   type="button"
                   className="btn-secondary w-full"
@@ -181,6 +204,14 @@ export function SiteHeader() {
                 >
                   {t("logout")}
                 </button>
+              ) : (
+                <Link
+                  href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+                  className="btn-secondary w-full"
+                  onClick={() => setOpen(false)}
+                >
+                  {t("login")}
+                </Link>
               )}
             </div>
           </nav>

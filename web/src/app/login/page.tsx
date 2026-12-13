@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { api, ApiError } from "@/lib/api";
+import { api, friendlyApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 type Mode = "login" | "register";
@@ -80,13 +80,7 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
       setSession(res.token, res.user);
       router.push(next);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else if (err instanceof TypeError) {
-        setError("无法连接服务器，请确认 API 已启动（:8080）");
-      } else {
-        setError("登录失败");
-      }
+      setError(friendlyApiError(err, "登录失败"));
     } finally {
       setSubmitting(false);
     }
