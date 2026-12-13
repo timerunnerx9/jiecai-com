@@ -12,7 +12,6 @@ export type User = {
   createdAt?: string;
   updatedAt?: string;
   volunteerStatus?: VolunteerStatus;
-  isAdmin?: boolean;
 };
 
 export type RequestNote = {
