@@ -79,6 +79,26 @@ export const api = {
   me(token: string) {
     return request<{ user: User }>("/me", {}, token);
   },
+  updateMe(
+    token: string,
+    body: { name: string; email?: string; phone?: string; locale?: string },
+  ) {
+    return request<{ user: User }>(
+      "/me",
+      { method: "PATCH", body: JSON.stringify(body) },
+      token,
+    );
+  },
+  changePassword(
+    token: string,
+    body: { currentPassword: string; newPassword: string },
+  ) {
+    return request<{ ok: string }>(
+      "/me/password",
+      { method: "POST", body: JSON.stringify(body) },
+      token,
+    );
+  },
   listMyHelp(token: string, params: { page?: number; pageSize?: number } = {}) {
     const qs = new URLSearchParams();
     if (params.page) qs.set("page", String(params.page));

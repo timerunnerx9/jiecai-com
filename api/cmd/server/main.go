@@ -110,6 +110,8 @@ func main() {
 		api.Group(func(priv chi.Router) {
 			priv.Use(s.requireAuth)
 			priv.Get("/me", s.handleMe)
+			priv.Patch("/me", s.handleUpdateMe)
+			priv.Post("/me/password", s.handleChangePassword)
 			priv.Get("/me/help-requests", s.handleListMyHelp)
 			priv.Post("/volunteer/signup", s.handleVolunteerSignup)
 			priv.Get("/volunteer/me", s.handleVolunteerMe)
@@ -328,6 +330,10 @@ func (s *server) handleWeChatCallback(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFromContext(r.Context())
+	locale := u.Locale
+	if locale == "" {
+		locale = "zh"
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": auth.PublicUser{
 			ID:           u.ID,
@@ -336,6 +342,9 @@ func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 			Phone:        u.Phone,
 			AuthProvider: u.AuthProvider,
 			IsVolunteer:  u.IsVolunteer,
+			Locale:       locale,
+			CreatedAt:    u.CreatedAt,
+			UpdatedAt:    u.UpdatedAt,
 		},
 	})
 }
@@ -357,6 +366,35 @@ func (s *server) handleListMyHelp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	var in auth.UpdateProfileInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	out, err := s.auth.UpdateProfile(u.ID, in)
+	if err != nil {
+		mapAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": out})
+}
+
+func (s *server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	var in auth.ChangePasswordInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	if err := s.auth.ChangePassword(u.ID, in); err != nil {
+		mapAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
 }
 
 func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {
@@ -595,8 +633,16 @@ func mapAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "请填写密码")
 	case errors.Is(err, auth.ErrWeChatOpenIDRequired):
 		writeError(w, http.StatusBadRequest, "请完成微信登录")
+	case errors.Is(err, auth.ErrNameRequired):
+		writeError(w, http.StatusBadRequest, "请填写姓名")
+	case errors.Is(err, auth.ErrInvalidLocale):
+		writeError(w, http.StatusBadRequest, "不支持的语言")
+	case errors.Is(err, auth.ErrWeakPassword):
+		writeError(w, http.StatusBadRequest, "新密码至少 6 位")
+	case errors.Is(err, auth.ErrPasswordNotAllowed):
+		writeError(w, http.StatusBadRequest, "当前登录方式不支持修改密码")
 	case errors.Is(err, auth.ErrConflict):
-		writeError(w, http.StatusConflict, "账号已存在")
+		writeError(w, http.StatusConflict, "邮箱或电话已被使用")
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeError(w, http.StatusUnauthorized, "账号或密码错误")
 	default:

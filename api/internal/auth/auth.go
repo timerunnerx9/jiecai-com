@@ -34,6 +34,10 @@ var (
 	ErrPasswordRequired     = errors.New("password required")
 	ErrWeChatOpenIDRequired = errors.New("wechat open id required")
 	ErrConflict             = errors.New("account already exists")
+	ErrPasswordNotAllowed   = errors.New("password change not allowed")
+	ErrWeakPassword         = errors.New("password too short")
+	ErrNameRequired         = errors.New("name required")
+	ErrInvalidLocale        = errors.New("invalid locale")
 )
 
 type Service struct {
@@ -47,12 +51,15 @@ type Claims struct {
 }
 
 type PublicUser struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Email       string `json:"email,omitempty"`
-	Phone       string `json:"phone,omitempty"`
-	AuthProvider string `json:"authProvider"`
-	IsVolunteer bool   `json:"isVolunteer"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	Email        string    `json:"email,omitempty"`
+	Phone        string    `json:"phone,omitempty"`
+	AuthProvider string    `json:"authProvider"`
+	IsVolunteer  bool      `json:"isVolunteer"`
+	Locale       string    `json:"locale,omitempty"`
+	CreatedAt    time.Time `json:"createdAt,omitempty"`
+	UpdatedAt    time.Time `json:"updatedAt,omitempty"`
 }
 
 type AuthResponse struct {
@@ -69,6 +76,10 @@ func NewService(s *store.Store) *Service {
 }
 
 func toPublic(u *store.User) PublicUser {
+	locale := u.Locale
+	if locale == "" {
+		locale = "zh"
+	}
 	return PublicUser{
 		ID:           u.ID,
 		Name:         u.Name,
@@ -76,7 +87,25 @@ func toPublic(u *store.User) PublicUser {
 		Phone:        u.Phone,
 		AuthProvider: u.AuthProvider,
 		IsVolunteer:  u.IsVolunteer,
+		Locale:       locale,
+		CreatedAt:    u.CreatedAt,
+		UpdatedAt:    u.UpdatedAt,
 	}
+}
+
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+func normalizeLocale(locale string) (string, error) {
+	locale = strings.ToLower(strings.TrimSpace(locale))
+	if locale == "" {
+		return "zh", nil
+	}
+	if locale != "zh" && locale != "en" {
+		return "", ErrInvalidLocale
+	}
+	return locale, nil
 }
 
 func (s *Service) issueToken(userID string) (string, error) {
@@ -129,7 +158,7 @@ type RegisterInput struct {
 }
 
 func (s *Service) Register(in RegisterInput) (*AuthResponse, error) {
-	email := strings.TrimSpace(in.Email)
+	email := normalizeEmail(in.Email)
 	phone := strings.TrimSpace(in.Phone)
 	name := strings.TrimSpace(in.Name)
 	if email == "" && phone == "" {
@@ -162,6 +191,7 @@ func (s *Service) Register(in RegisterInput) (*AuthResponse, error) {
 		return nil, err
 	}
 
+	now := time.Now().UTC()
 	u := &store.User{
 		ID:           uuid.NewString(),
 		Name:         name,
@@ -169,7 +199,9 @@ func (s *Service) Register(in RegisterInput) (*AuthResponse, error) {
 		Phone:        phone,
 		AuthProvider: "password",
 		PasswordHash: string(hash),
-		CreatedAt:    time.Now().UTC(),
+		Locale:       "zh",
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 	if err := s.store.CreateUser(u); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -192,7 +224,7 @@ type LoginInput struct {
 }
 
 func (s *Service) Login(in LoginInput) (*AuthResponse, error) {
-	email := strings.TrimSpace(in.Email)
+	email := normalizeEmail(in.Email)
 	phone := strings.TrimSpace(in.Phone)
 	if email == "" && phone == "" {
 		return nil, ErrEmailOrPhoneRequired
@@ -235,7 +267,7 @@ type GoogleInput struct {
 // GoogleSignIn is a simplified Google sign-in for local/demo use.
 // Production should verify a Google ID token with Google's APIs.
 func (s *Service) GoogleSignIn(in GoogleInput) (*AuthResponse, error) {
-	email := strings.TrimSpace(in.Email)
+	email := normalizeEmail(in.Email)
 	if email == "" {
 		return nil, ErrEmailOrPhoneRequired
 	}
@@ -249,12 +281,15 @@ func (s *Service) GoogleSignIn(in GoogleInput) (*AuthResponse, error) {
 		return nil, err
 	}
 	if errors.Is(err, store.ErrNotFound) {
+		now := time.Now().UTC()
 		u = &store.User{
 			ID:           uuid.NewString(),
 			Name:         name,
 			Email:        email,
 			AuthProvider: "google",
-			CreatedAt:    time.Now().UTC(),
+			Locale:       "zh",
+			CreatedAt:    now,
+			UpdatedAt:    now,
 		}
 		if err := s.store.CreateUser(u); err != nil {
 			return nil, err
@@ -290,12 +325,15 @@ func (s *Service) WeChatSignIn(in WeChatInput) (*AuthResponse, error) {
 		return nil, err
 	}
 	if errors.Is(err, store.ErrNotFound) {
+		now := time.Now().UTC()
 		u = &store.User{
 			ID:           uuid.NewString(),
 			Name:         name,
 			WeChatOpenID: openID,
 			AuthProvider: "wechat",
-			CreatedAt:    time.Now().UTC(),
+			Locale:       "zh",
+			CreatedAt:    now,
+			UpdatedAt:    now,
 		}
 		if err := s.store.CreateUser(u); err != nil {
 			return nil, err
@@ -307,4 +345,90 @@ func (s *Service) WeChatSignIn(in WeChatInput) (*AuthResponse, error) {
 		return nil, err
 	}
 	return &AuthResponse{Token: token, User: toPublic(u)}, nil
+}
+
+type UpdateProfileInput struct {
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+	Phone  string `json:"phone"`
+	Locale string `json:"locale"`
+}
+
+func (s *Service) UpdateProfile(userID string, in UpdateProfileInput) (*PublicUser, error) {
+	u, err := s.store.GetUserByID(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, ErrNameRequired
+	}
+	locale, err := normalizeLocale(in.Locale)
+	if err != nil {
+		return nil, err
+	}
+	email := normalizeEmail(in.Email)
+	phone := strings.TrimSpace(in.Phone)
+
+	if email != "" {
+		taken, err := s.store.EmailTakenByOther(email, userID)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, ErrConflict
+		}
+	}
+	if phone != "" {
+		taken, err := s.store.PhoneTakenByOther(phone, userID)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, ErrConflict
+		}
+	}
+
+	u.Name = name
+	u.Email = email
+	u.Phone = phone
+	u.Locale = locale
+	if err := s.store.UpdateUserProfile(u); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "unique") {
+			return nil, ErrConflict
+		}
+		return nil, err
+	}
+	pub := toPublic(u)
+	return &pub, nil
+}
+
+type ChangePasswordInput struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+}
+
+func (s *Service) ChangePassword(userID string, in ChangePasswordInput) error {
+	u, err := s.store.GetUserByID(userID)
+	if err != nil {
+		return err
+	}
+	if u.AuthProvider != "password" || strings.TrimSpace(u.PasswordHash) == "" {
+		return ErrPasswordNotAllowed
+	}
+	if strings.TrimSpace(in.CurrentPassword) == "" || strings.TrimSpace(in.NewPassword) == "" {
+		return ErrPasswordRequired
+	}
+	if len([]rune(strings.TrimSpace(in.NewPassword))) < 6 {
+		return ErrWeakPassword
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.CurrentPassword)) != nil {
+		return ErrInvalidCredentials
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	return s.store.UpdateUserPassword(userID, string(hash))
 }

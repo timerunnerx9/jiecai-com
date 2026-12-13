@@ -21,7 +21,9 @@ type User struct {
 	AuthProvider string    `json:"authProvider"`
 	PasswordHash string    `json:"-"`
 	IsVolunteer  bool      `json:"isVolunteer"`
+	Locale       string    `json:"locale,omitempty"`
 	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt,omitempty"`
 }
 
 type Volunteer struct {
@@ -139,28 +141,42 @@ func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
+const userSelectCols = `id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, locale, created_at, updated_at`
+
 func (s *Store) CreateUser(u *User) error {
 	u.Email = normalizeEmail(u.Email)
+	if u.Locale == "" {
+		u.Locale = "zh"
+	}
+	now := time.Now().UTC()
+	if u.CreatedAt.IsZero() {
+		u.CreatedAt = now
+	}
+	if u.UpdatedAt.IsZero() {
+		u.UpdatedAt = u.CreatedAt
+	}
 	_, err := s.db.Exec(s.rebind(
-		`INSERT INTO users (id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		u.ID, u.Name, u.Email, u.Phone, u.WeChatOpenID, u.AuthProvider, u.PasswordHash, u.IsVolunteer, s.timeArg(u.CreatedAt),
+		`INSERT INTO users (id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, locale, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		u.ID, u.Name, u.Email, u.Phone, u.WeChatOpenID, u.AuthProvider, u.PasswordHash, u.IsVolunteer, u.Locale,
+		s.timeArg(u.CreatedAt), s.timeArg(u.UpdatedAt),
 	)
 	return err
 }
 
 func (s *Store) GetUserByID(id string) (*User, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at FROM users WHERE id = ?`),
+		`SELECT `+userSelectCols+` FROM users WHERE id = ?`),
 		id,
 	)
 	return scanUser(row)
 }
 
+// GetUserByEmail matches case-insensitively (emails are stored lowercase).
 func (s *Store) GetUserByEmail(email string) (*User, error) {
 	email = normalizeEmail(email)
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at FROM users WHERE email = ?`),
+		`SELECT `+userSelectCols+` FROM users WHERE email = ?`),
 		email,
 	)
 	return scanUser(row)
@@ -168,7 +184,7 @@ func (s *Store) GetUserByEmail(email string) (*User, error) {
 
 func (s *Store) GetUserByPhone(phone string) (*User, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at FROM users WHERE phone = ?`),
+		`SELECT `+userSelectCols+` FROM users WHERE phone = ?`),
 		phone,
 	)
 	return scanUser(row)
@@ -176,14 +192,99 @@ func (s *Store) GetUserByPhone(phone string) (*User, error) {
 
 func (s *Store) GetUserByWeChatOpenID(openID string) (*User, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at FROM users WHERE wechat_openid = ?`),
+		`SELECT `+userSelectCols+` FROM users WHERE wechat_openid = ?`),
 		openID,
 	)
 	return scanUser(row)
 }
 
+// EmailTakenByOther reports whether another user already owns this email
+// (case-insensitive). Empty email is never taken.
+func (s *Store) EmailTakenByOther(email, excludeUserID string) (bool, error) {
+	email = normalizeEmail(email)
+	if email == "" {
+		return false, nil
+	}
+	var id string
+	err := s.db.QueryRow(s.rebind(
+		`SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1`),
+		email, excludeUserID,
+	).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// PhoneTakenByOther reports whether another user already owns this phone.
+func (s *Store) PhoneTakenByOther(phone, excludeUserID string) (bool, error) {
+	phone = strings.TrimSpace(phone)
+	if phone == "" {
+		return false, nil
+	}
+	var id string
+	err := s.db.QueryRow(s.rebind(
+		`SELECT id FROM users WHERE phone = ? AND id <> ? LIMIT 1`),
+		phone, excludeUserID,
+	).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Store) UpdateUserProfile(u *User) error {
+	u.Email = normalizeEmail(u.Email)
+	u.UpdatedAt = time.Now().UTC()
+	if u.Locale == "" {
+		u.Locale = "zh"
+	}
+	res, err := s.db.Exec(s.rebind(
+		`UPDATE users SET name = ?, email = ?, phone = ?, locale = ?, updated_at = ? WHERE id = ?`),
+		u.Name, u.Email, u.Phone, u.Locale, s.timeArg(u.UpdatedAt), u.ID,
+	)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) UpdateUserPassword(userID, passwordHash string) error {
+	res, err := s.db.Exec(s.rebind(
+		`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`),
+		passwordHash, s.timeArg(time.Now().UTC()), userID,
+	)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *Store) SetVolunteer(userID string, isVolunteer bool) error {
-	_, err := s.db.Exec(s.rebind(`UPDATE users SET is_volunteer = ? WHERE id = ?`), isVolunteer, userID)
+	_, err := s.db.Exec(s.rebind(
+		`UPDATE users SET is_volunteer = ?, updated_at = ? WHERE id = ?`),
+		isVolunteer, s.timeArg(time.Now().UTC()), userID,
+	)
 	return err
 }
 
@@ -303,7 +404,11 @@ func scanUser(row scanner) (*User, error) {
 	var u User
 	var isVol any
 	var created any
-	if err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Phone, &u.WeChatOpenID, &u.AuthProvider, &u.PasswordHash, &isVol, &created); err != nil {
+	var updated any
+	if err := row.Scan(
+		&u.ID, &u.Name, &u.Email, &u.Phone, &u.WeChatOpenID, &u.AuthProvider, &u.PasswordHash,
+		&isVol, &u.Locale, &created, &updated,
+	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -319,11 +424,22 @@ func scanUser(row scanner) (*User, error) {
 	case []byte:
 		u.IsVolunteer = string(v) == "1" || string(v) == "t" || string(v) == "true"
 	}
-	t, err := coerceTime(created)
+	if strings.TrimSpace(u.Locale) == "" {
+		u.Locale = "zh"
+	}
+	ct, err := coerceTime(created)
 	if err != nil {
 		return nil, err
 	}
-	u.CreatedAt = t
+	u.CreatedAt = ct
+	ut, err := coerceTime(updated)
+	if err != nil {
+		return nil, err
+	}
+	u.UpdatedAt = ut
+	if u.UpdatedAt.IsZero() {
+		u.UpdatedAt = u.CreatedAt
+	}
 	return &u, nil
 }
 

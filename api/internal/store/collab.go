@@ -315,8 +315,14 @@ func coerceTime(v any) (time.Time, error) {
 	case time.Time:
 		return t, nil
 	case string:
+		if strings.TrimSpace(t) == "" {
+			return time.Time{}, nil
+		}
 		return parseTime(t)
 	case []byte:
+		if len(t) == 0 || strings.TrimSpace(string(t)) == "" {
+			return time.Time{}, nil
+		}
 		return parseTime(string(t))
 	case nil:
 		return time.Time{}, nil
