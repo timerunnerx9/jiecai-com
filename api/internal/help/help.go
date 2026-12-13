@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"jiecai.com/api/internal/store"
+	"jiecai.com/api/internal/validate"
 )
 
 var (
@@ -66,11 +67,30 @@ func withDays(r *store.HelpRequest) *store.HelpRequest {
 func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, error) {
 	story := strings.TrimSpace(in.Story)
 	phone := strings.TrimSpace(in.Phone)
+	email := strings.TrimSpace(in.Email)
+	contactName := strings.TrimSpace(in.ContactName)
+	city := strings.TrimSpace(in.City)
+	state := validate.NormalizeState(in.State)
 	if story == "" {
 		return nil, ErrStoryRequired
 	}
 	if phone == "" {
 		return nil, ErrPhoneRequired
+	}
+	if err := validate.Phone(phone); err != nil {
+		return nil, err
+	}
+	if err := validate.Email(email); err != nil {
+		return nil, err
+	}
+	if err := validate.Name(contactName); err != nil {
+		return nil, err
+	}
+	if err := validate.City(city); err != nil {
+		return nil, err
+	}
+	if err := validate.State(state); err != nil {
+		return nil, err
 	}
 
 	now := time.Now().UTC()
@@ -81,10 +101,10 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 		UserID:      userID,
 		Story:       story,
 		Phone:       phone,
-		Email:       strings.TrimSpace(in.Email),
-		ContactName: strings.TrimSpace(in.ContactName),
-		State:       strings.ToUpper(strings.TrimSpace(in.State)),
-		City:        strings.TrimSpace(in.City),
+		Email:       email,
+		ContactName: contactName,
+		State:       state,
+		City:        city,
 		Status:      "new",
 		CreatedAt:   now,
 		UpdatedAt:   now,

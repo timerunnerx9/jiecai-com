@@ -20,6 +20,7 @@ import (
 	"jiecai.com/api/internal/auth"
 	"jiecai.com/api/internal/help"
 	"jiecai.com/api/internal/store"
+	"jiecai.com/api/internal/validate"
 	"jiecai.com/api/internal/volunteer"
 )
 
@@ -376,6 +377,16 @@ func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "请描述发生了什么")
 		case errors.Is(err, help.ErrPhoneRequired):
 			writeError(w, http.StatusBadRequest, "请填写电话号码")
+		case errors.Is(err, validate.ErrInvalidState):
+			writeError(w, http.StatusBadRequest, "请选择有效的州")
+		case errors.Is(err, validate.ErrInvalidEmail), errors.Is(err, validate.ErrEmailTooLong):
+			writeError(w, http.StatusBadRequest, "邮箱格式不正确")
+		case errors.Is(err, validate.ErrPhoneTooLong):
+			writeError(w, http.StatusBadRequest, "电话号码过长")
+		case errors.Is(err, validate.ErrNameTooLong):
+			writeError(w, http.StatusBadRequest, "姓名过长")
+		case errors.Is(err, validate.ErrCityTooLong):
+			writeError(w, http.StatusBadRequest, "城市名过长")
 		default:
 			writeError(w, http.StatusInternalServerError, "提交失败")
 		}
@@ -520,8 +531,16 @@ func (s *server) handleVolunteerSignup(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "请填写姓名")
 		case errors.Is(err, volunteer.ErrPhoneRequired):
 			writeError(w, http.StatusBadRequest, "请填写电话")
-		case errors.Is(err, volunteer.ErrStateRequired):
-			writeError(w, http.StatusBadRequest, "请选择所在州")
+		case errors.Is(err, volunteer.ErrStateRequired), errors.Is(err, validate.ErrInvalidState):
+			writeError(w, http.StatusBadRequest, "请选择有效的州")
+		case errors.Is(err, validate.ErrInvalidEmail), errors.Is(err, validate.ErrEmailTooLong):
+			writeError(w, http.StatusBadRequest, "邮箱格式不正确")
+		case errors.Is(err, validate.ErrPhoneTooLong):
+			writeError(w, http.StatusBadRequest, "电话号码过长")
+		case errors.Is(err, validate.ErrNameTooLong):
+			writeError(w, http.StatusBadRequest, "姓名过长")
+		case errors.Is(err, validate.ErrCityTooLong):
+			writeError(w, http.StatusBadRequest, "城市名过长")
 		default:
 			writeError(w, http.StatusInternalServerError, "注册失败")
 		}
@@ -593,6 +612,14 @@ func mapAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "请填写邮箱或电话")
 	case errors.Is(err, auth.ErrPasswordRequired):
 		writeError(w, http.StatusBadRequest, "请填写密码")
+	case errors.Is(err, validate.ErrPasswordTooShort):
+		writeError(w, http.StatusBadRequest, "密码至少 6 位")
+	case errors.Is(err, validate.ErrInvalidEmail), errors.Is(err, validate.ErrEmailTooLong):
+		writeError(w, http.StatusBadRequest, "邮箱格式不正确")
+	case errors.Is(err, validate.ErrPhoneTooLong):
+		writeError(w, http.StatusBadRequest, "电话号码过长")
+	case errors.Is(err, validate.ErrNameTooLong):
+		writeError(w, http.StatusBadRequest, "姓名过长")
 	case errors.Is(err, auth.ErrWeChatOpenIDRequired):
 		writeError(w, http.StatusBadRequest, "请完成微信登录")
 	case errors.Is(err, auth.ErrConflict):
