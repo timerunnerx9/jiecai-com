@@ -57,6 +57,7 @@ See [MOCK_ACCOUNTS.md](MOCK_ACCOUNTS.md).
 cd api && go run ./cmd/seed
 # volunteer@jiecai.test / password123
 # user@jiecai.test / password123
+# test@jiecai.com / password123
 ```
 
 ### Product flow
