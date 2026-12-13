@@ -20,9 +20,9 @@ const messages = {
     testModeBanner: "仅供测试 · 尚未正式运行",
     testAccountsHeading: "测试账号（仅供演示）",
     testAccountsVolunteer: "志愿者",
-    testAccountsVolunteerSignup: "test2",
+    testAccountsVolunteerSignup: "志愿者2",
     testAccountsUser: "普通用户",
-    testAccountsFill: "填入",
+    testAccountsFill: "一键登录",
     partnerTagline: "让我们的声音被听见",
     headline: "用中文说清楚，志愿者协助你报警",
     subhead:
@@ -180,9 +180,9 @@ const messages = {
     testModeBanner: "Test only — not yet in operation",
     testAccountsHeading: "Test accounts (demo only)",
     testAccountsVolunteer: "Volunteer",
-    testAccountsVolunteerSignup: "test2",
+    testAccountsVolunteerSignup: "Volunteer 2",
     testAccountsUser: "User",
-    testAccountsFill: "Use",
+    testAccountsFill: "Log in",
     partnerTagline: "Let our voices be heard",
     headline: "Explain clearly in Chinese — volunteers help you report to police",
     subhead:
