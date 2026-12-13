@@ -98,6 +98,7 @@ func main() {
 		// Per-route limiters (separate counters). Auth is stricter than form posts.
 		api.With(limitByClientIP(10, time.Minute)).Post("/auth/register", s.handleRegister)
 		api.With(limitByClientIP(10, time.Minute)).Post("/auth/login", s.handleLogin)
+		api.Get("/auth/demo-status", s.handleDemoStatus)
 		api.Post("/auth/google", s.handleGoogle)
 		api.Get("/auth/wechat/status", s.handleWeChatStatus)
 		api.Get("/auth/wechat/start", s.handleWeChatStart)
@@ -149,6 +150,18 @@ func listenAddr() string {
 		return port
 	}
 	return ":" + port
+}
+
+// demoAuthEnabled gates unverified Google/WeChat demo sign-in.
+// Default off. Enable only for local/dev with JIECAI_ENABLE_DEMO_AUTH=1|true|yes|on.
+func demoAuthEnabled() bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("JIECAI_ENABLE_DEMO_AUTH")))
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 // allowedOrigins reads JIECAI_CORS_ORIGINS (comma-separated). When unset, the
@@ -244,7 +257,17 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (s *server) handleDemoStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled": demoAuthEnabled(),
+	})
+}
+
 func (s *server) handleGoogle(w http.ResponseWriter, r *http.Request) {
+	if !demoAuthEnabled() {
+		writeError(w, http.StatusForbidden, "演示登录已关闭")
+		return
+	}
 	var in auth.GoogleInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
@@ -259,19 +282,33 @@ func (s *server) handleGoogle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleWeChatStatus(w http.ResponseWriter, r *http.Request) {
-	mode := "demo"
 	if s.wechat.Config().Enabled() {
-		mode = "oauth"
+		writeJSON(w, http.StatusOK, map[string]any{
+			"enabled": true,
+			"mode":    "oauth",
+		})
+		return
+	}
+	if !demoAuthEnabled() {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"enabled": false,
+			"mode":    "demo",
+		})
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled": true,
-		"mode":    mode,
+		"mode":    "demo",
 	})
 }
 
 func (s *server) handleWeChatDemo(w http.ResponseWriter, r *http.Request) {
 	if s.wechat.Config().Enabled() {
 		writeError(w, http.StatusBadRequest, "已配置正式微信登录，请使用扫码授权")
+		return
+	}
+	if !demoAuthEnabled() {
+		writeError(w, http.StatusForbidden, "演示登录已关闭")
 		return
 	}
 	var in auth.WeChatInput

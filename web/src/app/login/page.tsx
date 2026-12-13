@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -11,13 +11,13 @@ import { useAuth } from "@/lib/auth";
 type Mode = "login" | "register";
 type Method = "email" | "phone" | "google";
 
-const methods: { key: Method; label: string; hint: string }[] = [
+const allMethods: { key: Method; label: string; hint: string }[] = [
   { key: "email", label: "邮箱", hint: "Email" },
   { key: "phone", label: "电话", hint: "Phone" },
   { key: "google", label: "Google", hint: "快速登录" },
 ];
 
-function LoginForm() {
+function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
@@ -30,6 +30,17 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const methods = useMemo(
+    () => allMethods.filter((item) => item.key !== "google" || demoAuthEnabled),
+    [demoAuthEnabled],
+  );
+
+  useEffect(() => {
+    if (!demoAuthEnabled && method === "google") {
+      setMethod("email");
+    }
+  }, [demoAuthEnabled, method]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -108,7 +119,11 @@ function LoginForm() {
       <div className="space-y-5 p-4 sm:space-y-6 sm:p-8">
         <div>
           <p className="mb-3 text-sm font-semibold text-[var(--navy)]">选择登录方式</p>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div
+            className={`grid gap-2 sm:gap-3 ${
+              methods.length > 2 ? "grid-cols-3" : "grid-cols-2"
+            }`}
+          >
             {methods.map((item) => {
               const active = method === item.key;
               return (
@@ -238,23 +253,64 @@ function LoginForm() {
   );
 }
 
+function LoginPageInner() {
+  const [demoAuthEnabled, setDemoAuthEnabled] = useState(false);
+  const [statusLoaded, setStatusLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .demoStatus()
+      .then((res) => {
+        if (!cancelled) {
+          setDemoAuthEnabled(Boolean(res.enabled));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDemoAuthEnabled(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setStatusLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const methodHint = demoAuthEnabled ? "请选择：邮箱 · 电话 · Google" : "请选择：邮箱 · 电话";
+
+  return (
+    <>
+      <div className="rise space-y-2">
+        <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
+          ← 返回首页
+        </Link>
+        <h1 className="brand text-3xl sm:text-4xl">登录后继续</h1>
+        <p className="text-sm text-[var(--muted)] sm:text-base">{methodHint}</p>
+      </div>
+      <div className="rise rise-delay">
+        {statusLoaded ? (
+          <LoginForm demoAuthEnabled={demoAuthEnabled} />
+        ) : (
+          <p className="text-[var(--muted)]">加载中…</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export default function LoginPage() {
   return (
     <main className="flex min-h-screen flex-col">
       <SiteHeader />
       <section className="shell flex w-full max-w-xl flex-1 flex-col justify-center gap-5 py-6 sm:gap-6 sm:py-10">
-        <div className="rise space-y-2">
-          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
-            ← 返回首页
-          </Link>
-          <h1 className="brand text-3xl sm:text-4xl">登录后继续</h1>
-          <p className="text-sm text-[var(--muted)] sm:text-base">请选择：邮箱 · 电话 · Google</p>
-        </div>
-        <div className="rise rise-delay">
-          <Suspense fallback={<p className="text-[var(--muted)]">加载中…</p>}>
-            <LoginForm />
-          </Suspense>
-        </div>
+        <Suspense fallback={<p className="text-[var(--muted)]">加载中…</p>}>
+          <LoginPageInner />
+        </Suspense>
       </section>
       <SiteFooter />
     </main>
