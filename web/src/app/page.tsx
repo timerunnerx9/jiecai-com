@@ -4,14 +4,12 @@ import Link from "next/link";
 import { HelpIcon, VolunteerIcon } from "@/components/RoleIcons";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 export default function LandingPage() {
-  const { user, loading } = useAuth();
   const { t } = useI18n();
 
-  const volunteerHref = !loading && user ? "/volunteer" : "/login?next=/volunteer";
+  const volunteerHref = "/volunteers";
   const helpHref = "/help";
 
   return (

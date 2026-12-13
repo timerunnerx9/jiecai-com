@@ -17,7 +17,7 @@ export function SiteHeader() {
   const nav = [
     { href: "/", label: t("navHome") },
     { href: "/about", label: t("navAbout") },
-    { href: "/login?next=/volunteer", label: t("navVolunteer") },
+    { href: "/volunteers", label: t("navVolunteer") },
     { href: "/faq", label: t("navFaq") },
     { href: "/privacy", label: t("navPrivacy") },
   ];
