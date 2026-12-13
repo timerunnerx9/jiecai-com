@@ -13,6 +13,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"jiecai.com/api/internal/store"
+	"jiecai.com/api/internal/validate"
 )
 
 type ctxKey int
@@ -138,6 +139,18 @@ func (s *Service) Register(in RegisterInput) (*AuthResponse, error) {
 	if strings.TrimSpace(in.Password) == "" {
 		return nil, ErrPasswordRequired
 	}
+	if err := validate.Password(in.Password); err != nil {
+		return nil, err
+	}
+	if err := validate.Email(email); err != nil {
+		return nil, err
+	}
+	if err := validate.Phone(phone); err != nil {
+		return nil, err
+	}
+	if err := validate.Name(name); err != nil {
+		return nil, err
+	}
 	if name == "" {
 		name = "用户"
 	}
@@ -172,7 +185,7 @@ func (s *Service) Register(in RegisterInput) (*AuthResponse, error) {
 		CreatedAt:    time.Now().UTC(),
 	}
 	if err := s.store.CreateUser(u); err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
+		if store.IsUniqueViolation(err) {
 			return nil, ErrConflict
 		}
 		return nil, err
@@ -239,7 +252,13 @@ func (s *Service) GoogleSignIn(in GoogleInput) (*AuthResponse, error) {
 	if email == "" {
 		return nil, ErrEmailOrPhoneRequired
 	}
+	if err := validate.Email(email); err != nil {
+		return nil, err
+	}
 	name := strings.TrimSpace(in.Name)
+	if err := validate.Name(name); err != nil {
+		return nil, err
+	}
 	if name == "" {
 		name = "Google 用户"
 	}
@@ -257,6 +276,9 @@ func (s *Service) GoogleSignIn(in GoogleInput) (*AuthResponse, error) {
 			CreatedAt:    time.Now().UTC(),
 		}
 		if err := s.store.CreateUser(u); err != nil {
+			if store.IsUniqueViolation(err) {
+				return nil, ErrConflict
+			}
 			return nil, err
 		}
 	}
