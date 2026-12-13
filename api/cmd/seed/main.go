@@ -116,7 +116,7 @@ func seedLocalDev() {
 
 	samples := []store.HelpRequest{
 		{
-			Story:       "时间：昨天晚上约 9:20\n地点：纽约地铁 D 线 Fort Hamilton Parkway 站附近\n人物：我本人，对方约 2–3 人\n事件：下班回家途中发生冲突，头部受伤，已就医\n诉求：希望志愿者回电，协助整理英文报案说明并指导下一步",
+			Story:       "时间：前天下午约 3 点\n地点：家附近的超市门口\n人物：我本人，一名陌生人\n事件：被陌生人辱骂并推搡，手机被摔坏\n诉求：希望志愿者回电，帮我整理英文报案说明",
 			Phone:       "+15553003001",
 			Email:       "help1@example.com",
 			ContactName: "小陈",

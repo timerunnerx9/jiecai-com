@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { US_STATES } from "@/lib/us-states";
 
-const STORY_SAMPLE = `例如：昨天晚上约 9 点，在纽约地铁 D 线 Fort Hamilton Parkway 站附近，我下班回家时与 2–3 人发生冲突，头部受伤已就医。希望志愿者回电，协助整理英文报案说明。`;
+const STORY_SAMPLE = `例如：前天下午约 3 点，我在家附近的超市门口被陌生人辱骂并推搡，手机被摔坏。希望志愿者回电，帮我整理英文报案说明。`;
 
 export default function HelpPage() {
   const { t } = useI18n();
