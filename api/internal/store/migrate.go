@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_volunteer INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email != '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(lower(email)) WHERE email != '';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone != '';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_wechat ON users(wechat_openid) WHERE wechat_openid != '';
 
@@ -150,7 +150,12 @@ CREATE TABLE IF NOT EXISTS feature_requests (
 	if err := s.ensureSQLiteColumns(); err != nil {
 		return err
 	}
+	// Refresh email uniqueness to lower(email) for case-insensitive matches.
+	if _, err := s.db.Exec(`DROP INDEX IF EXISTS idx_users_email`); err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(`
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(lower(email)) WHERE email != '';
 CREATE INDEX IF NOT EXISTS idx_volunteers_state ON volunteers(state);
 CREATE INDEX IF NOT EXISTS idx_help_requests_created ON help_requests(created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_help_requests_short ON help_requests(short_id) WHERE short_id != '';

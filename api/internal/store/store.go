@@ -135,7 +135,12 @@ func (s *Store) Ping() error {
 	return s.db.QueryRow(`SELECT COUNT(*) FROM feature_requests`).Scan(&n)
 }
 
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 func (s *Store) CreateUser(u *User) error {
+	u.Email = normalizeEmail(u.Email)
 	_, err := s.db.Exec(s.rebind(
 		`INSERT INTO users (id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -153,6 +158,7 @@ func (s *Store) GetUserByID(id string) (*User, error) {
 }
 
 func (s *Store) GetUserByEmail(email string) (*User, error) {
+	email = normalizeEmail(email)
 	row := s.db.QueryRow(s.rebind(
 		`SELECT id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at FROM users WHERE email = ?`),
 		email,
