@@ -19,7 +19,8 @@ const display = Noto_Sans_SC({
 
 export const metadata: Metadata = {
   title: "Jiecai 杰财 — 中文协助报警",
-  description: "帮助在美华人用中文描述情况，由志愿者回电协助正式报警。",
+  description:
+    "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助完成正式报警和求助。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
