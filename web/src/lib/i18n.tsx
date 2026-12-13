@@ -17,7 +17,7 @@ const messages = {
     brandLatin: "Jiecai",
     betaBadge: "内测",
     partnerTagline: "让我们的声音被听见",
-    headline: "用中文说清楚，志愿者帮你报警",
+    headline: "用中文说清楚，志愿者协助你报警",
     subhead: "让语言不再成为障碍，不用害怕，说清楚发生了什么，志愿者协助你正式求助",
     volunteer: "我是志愿者",
     volunteerHint: "我想提供帮助，一起传递善意",
