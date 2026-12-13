@@ -14,6 +14,8 @@
   --danger: #b42318;
   --ok: #1f6b4a;
   --shadow: 0 16px 36px rgba(26, 43, 60, 0.08);
+  /* Sticky SiteHeader offsets below the always-on test-mode banner */
+  --test-mode-banner-height: 2.25rem;
 }
 
 @theme inline {

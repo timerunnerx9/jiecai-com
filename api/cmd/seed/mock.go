@@ -18,7 +18,7 @@ const (
 	neonProdProjectID    = "gentle-violet-17805467" // project name: jiecai-com-prod
 )
 
-const demoPassword = "password123"
+const demoPassword = "test123"
 
 func seedMock(allowLocal bool) error {
 	if strings.TrimSpace(os.Getenv("DATABASE_URL")) == "" {
@@ -71,8 +71,8 @@ func seedMock(allowLocal bool) error {
 	fmt.Println("Counts expected on empty DB: users 7, volunteers 4, help_requests 8,")
 	fmt.Println("  request_notes 6, request_participants 6, feature_requests 5.")
 	fmt.Println("Demo logins (see MOCK_ACCOUNTS.md):")
-	fmt.Println("  volunteer@jiecai.test / password123")
-	fmt.Println("  user@jiecai.test / password123")
+	fmt.Println("  volunteer@jiecai.test / test123  (short: test / test123)")
+	fmt.Println("  user@jiecai.test / test123       (short: user / test123)")
 	fmt.Println("Other seeded users have unusable random bcrypt hashes.")
 	return nil
 }

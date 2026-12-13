@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, friendlyApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 type Mode = "login" | "register";
 type Method = "email" | "phone" | "google";
@@ -17,11 +18,40 @@ const allMethods: { key: Method; label: string; hint: string }[] = [
   { key: "google", label: "Google", hint: "快速登录" },
 ];
 
+/** Short demo credentials shown in the UI (mapped to seeded emails on login). */
+const TEST_ACCOUNTS = [
+  {
+    roleKey: "testAccountsVolunteer" as const,
+    identifier: "test",
+    password: "test123",
+  },
+  {
+    roleKey: "testAccountsUser" as const,
+    identifier: "user",
+    password: "test123",
+  },
+];
+
+/** Map short login ids (no @) to seeded sandbox emails before /auth/login. */
+const DEMO_LOGIN_ALIASES: Record<string, string> = {
+  test: "volunteer@jiecai.test",
+  user: "user@jiecai.test",
+};
+
+function resolveLoginEmail(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed.includes("@")) {
+    return DEMO_LOGIN_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+  }
+  return trimmed;
+}
+
 function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
   const { setSession, refresh } = useAuth();
+  const { t } = useI18n();
   const [mode, setMode] = useState<Mode>("login");
   const [method, setMethod] = useState<Method>("email");
   const [name, setName] = useState("");
@@ -30,6 +60,14 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  function fillTestAccount(account: (typeof TEST_ACCOUNTS)[number]) {
+    setMode("login");
+    setMethod("email");
+    setEmail(account.identifier);
+    setPassword(account.password);
+    setError("");
+  }
 
   const methods = useMemo(
     () => allMethods.filter((item) => item.key !== "google" || demoAuthEnabled),
@@ -63,9 +101,13 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
         return;
       }
 
+      const rawEmail = method === "email" ? email.trim() : undefined;
+      const loginEmail =
+        mode === "login" && rawEmail ? resolveLoginEmail(rawEmail) : rawEmail;
+
       const payload = {
         name: name.trim() || "用户",
-        email: method === "email" ? email.trim() : undefined,
+        email: mode === "login" ? loginEmail : rawEmail,
         phone: method === "phone" ? phone.trim() : undefined,
         password,
       };
@@ -90,6 +132,38 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
 
   return (
     <div className="panel overflow-hidden">
+      <div
+        className="border-b-2 border-[#7f1d1d] bg-[#fef3c7] px-4 py-3 sm:px-6 sm:py-4"
+        role="region"
+        aria-label={t("testAccountsHeading")}
+      >
+        <p className="text-sm font-bold text-[#7f1d1d] sm:text-base">
+          {t("testAccountsHeading")}
+        </p>
+        <ul className="mt-3 space-y-2">
+          {TEST_ACCOUNTS.map((account) => (
+            <li
+              key={account.identifier}
+              className="flex flex-col gap-2 rounded-lg border border-[#f59e0b] bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            >
+              <div className="min-w-0 text-sm text-[var(--navy)]">
+                <span className="font-bold">{t(account.roleKey)}</span>
+                <span className="mt-0.5 block break-all font-mono text-xs text-[var(--ink)] sm:text-sm">
+                  {account.identifier} / {account.password}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 rounded-lg border-2 border-[#b45309] bg-[#fbbf24] px-3 py-2 text-sm font-bold text-[#7f1d1d] hover:bg-[#f59e0b]"
+                onClick={() => fillTestAccount(account)}
+              >
+                {t("testAccountsFill")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="grid grid-cols-2 border-b border-[var(--line)]">
         {(
           [
@@ -166,12 +240,16 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
               <span>邮箱</span>
               <input
                 className="field"
-                type="email"
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@email.com"
-                autoComplete="email"
+                autoComplete="username"
               />
             </label>
           )}
@@ -241,11 +319,6 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
           </button>
         </form>
 
-        {process.env.NEXT_PUBLIC_SHOW_DEMO_LOGIN === "1" ? (
-          <p className="text-center text-sm text-[var(--muted)]">
-            演示账号：volunteer@jiecai.test / password123
-          </p>
-        ) : null}
       </div>
     </div>
   );
