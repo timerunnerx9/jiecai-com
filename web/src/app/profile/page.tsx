@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { VolunteerLanguagesFields } from "@/components/VolunteerLanguagesFields";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type Locale } from "@/lib/i18n";
+import { DIALECT_OTHER_MAX } from "@/lib/volunteer-languages";
 
 function providerLabel(provider: string, locale: Locale): string {
   switch (provider) {
@@ -42,6 +44,14 @@ export default function ProfilePage() {
   const [passwordSaved, setPasswordSaved] = useState("");
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
 
+  const [volunteerLanguages, setVolunteerLanguages] = useState<string[]>([]);
+  const [volunteerDialects, setVolunteerDialects] = useState<string[]>([]);
+  const [dialectOther, setDialectOther] = useState("");
+  const [langError, setLangError] = useState("");
+  const [langSaved, setLangSaved] = useState("");
+  const [langSubmitting, setLangSubmitting] = useState(false);
+  const [langLoaded, setLangLoaded] = useState(false);
+
   useEffect(() => {
     if (!loading && !user) {
       router.replace("/login?next=/profile");
@@ -56,6 +66,30 @@ export default function ProfilePage() {
     const nextLocale = user.locale === "en" || user.locale === "zh" ? user.locale : locale;
     setLang(nextLocale);
   }, [user, locale]);
+
+  useEffect(() => {
+    if (!token || !user?.isVolunteer) {
+      setLangLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const v = await api.volunteerMe(token);
+        if (cancelled) return;
+        setVolunteerLanguages(v.volunteerLanguages || []);
+        setVolunteerDialects(v.volunteerDialects || []);
+        setDialectOther(v.dialectOther || "");
+      } catch {
+        if (!cancelled) setLangError("加载志愿者资料失败");
+      } finally {
+        if (!cancelled) setLangLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user]);
 
   async function onSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -106,7 +140,43 @@ export default function ProfilePage() {
     }
   }
 
-  if (loading || !user) {
+  async function onSaveLanguages(e: FormEvent) {
+    e.preventDefault();
+    if (!token || !user?.isVolunteer) return;
+    setLangError("");
+    setLangSaved("");
+    if (volunteerLanguages.length === 0) {
+      setLangError(t("volLangRequired"));
+      return;
+    }
+    if (volunteerLanguages.includes("zh") && volunteerDialects.length === 0) {
+      setLangError(t("volDialectRequired"));
+      return;
+    }
+    if (volunteerDialects.includes("other") && !dialectOther.trim()) {
+      setLangError(t("volDialectOtherRequired"));
+      return;
+    }
+    if (dialectOther.trim().length > DIALECT_OTHER_MAX) {
+      setLangError(t("volDialectOtherRequired"));
+      return;
+    }
+    setLangSubmitting(true);
+    try {
+      await api.updateVolunteerLanguages(token, {
+        volunteerLanguages,
+        volunteerDialects: volunteerLanguages.includes("zh") ? volunteerDialects : [],
+        dialectOther: volunteerDialects.includes("other") ? dialectOther.trim() : "",
+      });
+      setLangSaved(t("profileSaved"));
+    } catch (err) {
+      setLangError(err instanceof ApiError ? err.message : "保存失败");
+    } finally {
+      setLangSubmitting(false);
+    }
+  }
+
+  if (loading || !user || (user.isVolunteer && !langLoaded)) {
     return (
       <main>
         <SiteHeader />
@@ -197,6 +267,36 @@ export default function ProfilePage() {
             {submitting ? "…" : t("profileSave")}
           </button>
         </form>
+
+        {user.isVolunteer ? (
+          <form className="panel rise space-y-4 p-4 sm:p-6 md:p-8" onSubmit={onSaveLanguages}>
+            <div className="space-y-1">
+              <h2 className="brand text-xl">{t("profileVolunteerLanguages")}</h2>
+              <p className="text-sm text-[var(--muted)]">{t("profileVolunteerLanguagesHint")}</p>
+            </div>
+            <VolunteerLanguagesFields
+              languages={volunteerLanguages}
+              dialects={volunteerDialects}
+              dialectOther={dialectOther}
+              onLanguagesChange={setVolunteerLanguages}
+              onDialectsChange={setVolunteerDialects}
+              onDialectOtherChange={setDialectOther}
+              disabled={langSubmitting}
+            />
+            {langError && <p className="text-sm text-[var(--danger)]">{langError}</p>}
+            {langSaved && <p className="text-sm text-[var(--ok)]">{langSaved}</p>}
+            <button type="submit" className="btn-primary w-full sm:w-auto" disabled={langSubmitting}>
+              {langSubmitting ? "…" : t("profileSave")}
+            </button>
+          </form>
+        ) : (
+          <div className="panel rise space-y-3 p-4 sm:p-6">
+            <p className="text-sm text-[var(--muted)]">{t("profileNotVolunteer")}</p>
+            <Link href="/volunteer" className="btn-primary inline-flex">
+              {t("profileBecomeVolunteer")}
+            </Link>
+          </div>
+        )}
 
         <section className="panel rise rise-delay space-y-4 p-4 sm:p-6 md:p-8">
           <h2 className="brand text-xl">{t("profilePassword")}</h2>

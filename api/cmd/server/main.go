@@ -99,6 +99,7 @@ func (s *server) isAdminEmail(email string) bool {
 	return ok
 }
 
+
 func (s *server) routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -159,6 +160,7 @@ func (s *server) routes() http.Handler {
 			priv.Get("/me/help-requests", s.handleListMyHelp)
 			priv.Post("/volunteer/signup", s.handleVolunteerSignup)
 			priv.Get("/volunteer/me", s.handleVolunteerMe)
+			priv.Patch("/volunteer/me", s.handleVolunteerUpdateLanguages)
 
 			priv.Group(func(vol chi.Router) {
 				vol.Use(s.requireApprovedVolunteer)
@@ -175,6 +177,7 @@ func (s *server) routes() http.Handler {
 				adm.Get("/admin/volunteers", s.handleAdminListVolunteers)
 				adm.Post("/admin/volunteers/{id}/approve", s.handleAdminApproveVolunteer)
 				adm.Post("/admin/volunteers/{id}/reject", s.handleAdminRejectVolunteer)
+
 			})
 		})
 	})
@@ -448,16 +451,17 @@ func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 	}
 	isAdmin := s.isAdminEmail(u.Email)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user": auth.PublicUser{
-			ID:           u.ID,
-			Name:         u.Name,
-			Email:        u.Email,
-			Phone:        u.Phone,
-			AuthProvider: u.AuthProvider,
-			IsVolunteer:  u.IsVolunteer,
-			Locale:       locale,
-			CreatedAt:    u.CreatedAt,
-			UpdatedAt:    u.UpdatedAt,
+		"user": map[string]any{
+			"id":           u.ID,
+			"name":         u.Name,
+			"email":        u.Email,
+			"phone":        u.Phone,
+			"authProvider": u.AuthProvider,
+			"isVolunteer":  u.IsVolunteer,
+			"isAdmin":      s.isAdminEmail(u.Email),
+			"locale":       locale,
+			"createdAt":    u.CreatedAt,
+			"updatedAt":    u.UpdatedAt,
 		},
 		"volunteerStatus": volunteerStatus,
 		"isAdmin":         isAdmin,
@@ -674,6 +678,9 @@ func (s *server) handleVolunteerSignup(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.volunteer.Signup(u.ID, in)
 	if err != nil {
+		if writeVolunteerLanguageError(w, err) {
+			return
+		}
 		switch {
 		case errors.Is(err, volunteer.ErrNameRequired):
 			writeError(w, http.StatusBadRequest, "请填写姓名")
@@ -702,6 +709,28 @@ func (s *server) handleVolunteerMe(w http.ResponseWriter, r *http.Request) {
 	v, err := s.volunteer.Get(u.ID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "尚未完成志愿者注册")
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *server) handleVolunteerUpdateLanguages(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	var in volunteer.UpdateLanguagesInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	v, err := s.volunteer.UpdateLanguages(u.ID, in)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "尚未完成志愿者注册")
+			return
+		}
+		if writeVolunteerLanguageError(w, err) {
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
@@ -740,6 +769,26 @@ func (s *server) handleAdminSetVolunteerStatus(w http.ResponseWriter, r *http.Re
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+func writeVolunteerLanguageError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, volunteer.ErrLanguagesRequired):
+		writeError(w, http.StatusBadRequest, "请至少选择一种语言")
+	case errors.Is(err, volunteer.ErrLanguageInvalid):
+		writeError(w, http.StatusBadRequest, "语言选项无效")
+	case errors.Is(err, volunteer.ErrDialectsRequired):
+		writeError(w, http.StatusBadRequest, "选择中文时请至少选择一种方言")
+	case errors.Is(err, volunteer.ErrDialectInvalid):
+		writeError(w, http.StatusBadRequest, "方言选项无效")
+	case errors.Is(err, volunteer.ErrDialectOtherRequired):
+		writeError(w, http.StatusBadRequest, "请填写其他方言说明")
+	case errors.Is(err, volunteer.ErrDialectOtherLength):
+		writeError(w, http.StatusBadRequest, "其他方言说明请控制在 40 字以内")
+	default:
+		return false
+	}
+	return true
 }
 
 func (s *server) handleListFeatureRequests(w http.ResponseWriter, _ *http.Request) {

@@ -103,6 +103,9 @@ CREATE TABLE IF NOT EXISTS volunteers (
   languages TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
+  volunteer_languages TEXT NOT NULL DEFAULT '[]',
+  volunteer_dialects TEXT NOT NULL DEFAULT '[]',
+  dialect_other TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT ''
 );
@@ -181,6 +184,9 @@ func (s *Store) ensureSQLiteColumns() error {
 		{"volunteers", "updated_at", `ALTER TABLE volunteers ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`, ""},
 		{"volunteers", "status", `ALTER TABLE volunteers ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'`,
 			`UPDATE volunteers SET status = 'approved'`},
+		{"volunteers", "volunteer_languages", `ALTER TABLE volunteers ADD COLUMN volunteer_languages TEXT NOT NULL DEFAULT '[]'`, ""},
+		{"volunteers", "volunteer_dialects", `ALTER TABLE volunteers ADD COLUMN volunteer_dialects TEXT NOT NULL DEFAULT '[]'`, ""},
+		{"volunteers", "dialect_other", `ALTER TABLE volunteers ADD COLUMN dialect_other TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "short_id", `ALTER TABLE help_requests ADD COLUMN short_id TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`, ""},

@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -33,17 +34,20 @@ const (
 )
 
 type Volunteer struct {
-	UserID    string    `json:"userId"`
-	FullName  string    `json:"fullName"`
-	Phone     string    `json:"phone"`
-	Email     string    `json:"email,omitempty"`
-	State     string    `json:"state,omitempty"`
-	City      string    `json:"city,omitempty"`
-	Languages string    `json:"languages,omitempty"`
-	Bio       string    `json:"bio,omitempty"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt,omitempty"`
+	UserID             string    `json:"userId"`
+	FullName           string    `json:"fullName"`
+	Phone              string    `json:"phone"`
+	Email              string    `json:"email,omitempty"`
+	State              string    `json:"state,omitempty"`
+	City               string    `json:"city,omitempty"`
+	Languages          string    `json:"languages,omitempty"`
+	VolunteerLanguages []string  `json:"volunteerLanguages,omitempty"`
+	VolunteerDialects  []string  `json:"volunteerDialects,omitempty"`
+	DialectOther       string    `json:"dialectOther,omitempty"`
+	Bio                string    `json:"bio,omitempty"`
+	Status             string    `json:"status"`
+	CreatedAt          time.Time `json:"createdAt"`
+	UpdatedAt          time.Time `json:"updatedAt,omitempty"`
 }
 
 type HelpRequest struct {
@@ -305,9 +309,15 @@ func (s *Store) UpsertVolunteer(v *Volunteer) error {
 		v.Status = VolunteerStatusPending
 	}
 	v.Email = normalizeEmail(v.Email)
+	langsJSON := encodeJSONStringSlice(v.VolunteerLanguages)
+	diasJSON := encodeJSONStringSlice(v.VolunteerDialects)
 	_, err := s.db.Exec(s.rebind(
-		`INSERT INTO volunteers (user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO volunteers (
+		   user_id, full_name, phone, email, state, city, languages, bio,
+		   volunteer_languages, volunteer_dialects, dialect_other,
+		   status, created_at, updated_at
+		 )
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   full_name = excluded.full_name,
 		   phone = excluded.phone,
@@ -316,15 +326,23 @@ func (s *Store) UpsertVolunteer(v *Volunteer) error {
 		   city = excluded.city,
 		   languages = excluded.languages,
 		   bio = excluded.bio,
+		   volunteer_languages = excluded.volunteer_languages,
+		   volunteer_dialects = excluded.volunteer_dialects,
+		   dialect_other = excluded.dialect_other,
 		   updated_at = excluded.updated_at`),
-		v.UserID, v.FullName, v.Phone, v.Email, v.State, v.City, v.Languages, v.Bio, v.Status, s.timeArg(v.CreatedAt), s.timeArg(v.UpdatedAt),
+		v.UserID, v.FullName, v.Phone, v.Email, v.State, v.City, v.Languages, v.Bio,
+		langsJSON, diasJSON, v.DialectOther,
+		v.Status, s.timeArg(v.CreatedAt), s.timeArg(v.UpdatedAt),
 	)
 	return err
 }
 
 func (s *Store) GetVolunteer(userID string) (*Volunteer, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at FROM volunteers WHERE user_id = ?`),
+		`SELECT user_id, full_name, phone, email, state, city, languages, bio,
+		        volunteer_languages, volunteer_dialects, dialect_other,
+		        status, created_at, updated_at
+		 FROM volunteers WHERE user_id = ?`),
 		userID,
 	)
 	return scanVolunteer(row)
@@ -362,11 +380,15 @@ func (s *Store) ListVolunteers(status string) ([]Volunteer, error) {
 	)
 	if status == "" || status == "all" {
 		rows, err = s.db.Query(s.rebind(
-			`SELECT user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at
+			`SELECT user_id, full_name, phone, email, state, city, languages, bio,
+			        volunteer_languages, volunteer_dialects, dialect_other,
+			        status, created_at, updated_at
 			 FROM volunteers ORDER BY created_at ASC`))
 	} else {
 		rows, err = s.db.Query(s.rebind(
-			`SELECT user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at
+			`SELECT user_id, full_name, phone, email, state, city, languages, bio,
+			        volunteer_languages, volunteer_dialects, dialect_other,
+			        status, created_at, updated_at
 			 FROM volunteers WHERE status = ? ORDER BY created_at ASC`),
 			status,
 		)
@@ -390,7 +412,12 @@ func (s *Store) ListVolunteers(status string) ([]Volunteer, error) {
 func scanVolunteer(row scanner) (*Volunteer, error) {
 	var v Volunteer
 	var created, updated any
-	if err := row.Scan(&v.UserID, &v.FullName, &v.Phone, &v.Email, &v.State, &v.City, &v.Languages, &v.Bio, &v.Status, &created, &updated); err != nil {
+	var langsRaw, diasRaw string
+	if err := row.Scan(
+		&v.UserID, &v.FullName, &v.Phone, &v.Email, &v.State, &v.City, &v.Languages, &v.Bio,
+		&langsRaw, &diasRaw, &v.DialectOther,
+		&v.Status, &created, &updated,
+	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -399,6 +426,16 @@ func scanVolunteer(row scanner) (*Volunteer, error) {
 	if strings.TrimSpace(v.Status) == "" {
 		v.Status = VolunteerStatusPending
 	}
+	langs, err := decodeJSONStringSlice(langsRaw)
+	if err != nil {
+		return nil, err
+	}
+	dias, err := decodeJSONStringSlice(diasRaw)
+	if err != nil {
+		return nil, err
+	}
+	v.VolunteerLanguages = langs
+	v.VolunteerDialects = dias
 	ct, err := coerceTime(created)
 	if err != nil {
 		return nil, err
@@ -547,4 +584,30 @@ func parseTime(value string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, err
+}
+
+func encodeJSONStringSlice(vals []string) string {
+	if vals == nil {
+		vals = []string{}
+	}
+	b, err := json.Marshal(vals)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func decodeJSONStringSlice(raw string) ([]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return []string{}, nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("decode string slice: %w", err)
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
 }

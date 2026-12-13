@@ -7,6 +7,7 @@ export type User = {
   phone?: string;
   authProvider: string;
   isVolunteer: boolean;
+  isAdmin?: boolean;
   locale?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -69,6 +70,9 @@ export type Volunteer = {
   state?: string;
   city?: string;
   languages?: string;
+  volunteerLanguages?: string[];
+  volunteerDialects?: string[];
+  dialectOther?: string;
   bio?: string;
   status?: VolunteerStatus | string;
   createdAt: string;

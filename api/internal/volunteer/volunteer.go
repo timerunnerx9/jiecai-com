@@ -24,13 +24,22 @@ func NewService(s *store.Store) *Service {
 }
 
 type SignupInput struct {
-	FullName  string `json:"fullName"`
-	Phone     string `json:"phone"`
-	Email     string `json:"email"`
-	State     string `json:"state"`
-	City      string `json:"city"`
-	Languages string `json:"languages"`
-	Bio       string `json:"bio"`
+	FullName           string   `json:"fullName"`
+	Phone              string   `json:"phone"`
+	Email              string   `json:"email"`
+	State              string   `json:"state"`
+	City               string   `json:"city"`
+	Languages          string   `json:"languages"`
+	VolunteerLanguages []string `json:"volunteerLanguages"`
+	VolunteerDialects  []string `json:"volunteerDialects"`
+	DialectOther       string   `json:"dialectOther"`
+	Bio                string   `json:"bio"`
+}
+
+type UpdateLanguagesInput struct {
+	VolunteerLanguages []string `json:"volunteerLanguages"`
+	VolunteerDialects  []string `json:"volunteerDialects"`
+	DialectOther       string   `json:"dialectOther"`
 }
 
 func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error) {
@@ -64,17 +73,25 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 		return nil, err
 	}
 
+	langFields, err := ValidateAndNormalizeLanguages(in.VolunteerLanguages, in.VolunteerDialects, in.DialectOther)
+	if err != nil {
+		return nil, err
+	}
+
 	v := &store.Volunteer{
-		UserID:    userID,
-		FullName:  fullName,
-		Phone:     phone,
-		Email:     email,
-		State:     state,
-		City:      city,
-		Languages: strings.TrimSpace(in.Languages),
-		Bio:       strings.TrimSpace(in.Bio),
-		Status:    store.VolunteerStatusPending,
-		CreatedAt: time.Now().UTC(),
+		UserID:             userID,
+		FullName:           fullName,
+		Phone:              phone,
+		Email:              email,
+		State:              state,
+		City:               city,
+		Languages:          FormatLanguagesDisplay(langFields),
+		VolunteerLanguages: langFields.Languages,
+		VolunteerDialects:  langFields.Dialects,
+		DialectOther:       langFields.DialectOther,
+		Bio:                strings.TrimSpace(in.Bio),
+		Status:             store.VolunteerStatusPending,
+		CreatedAt:          time.Now().UTC(),
 	}
 	if err := s.store.UpsertVolunteer(v); err != nil {
 		return nil, err
@@ -98,4 +115,23 @@ func (s *Service) SetStatus(userID, status string) (*store.Volunteer, error) {
 		return nil, err
 	}
 	return s.store.GetVolunteer(userID)
+}
+
+func (s *Service) UpdateLanguages(userID string, in UpdateLanguagesInput) (*store.Volunteer, error) {
+	existing, err := s.store.GetVolunteer(userID)
+	if err != nil {
+		return nil, err
+	}
+	langFields, err := ValidateAndNormalizeLanguages(in.VolunteerLanguages, in.VolunteerDialects, in.DialectOther)
+	if err != nil {
+		return nil, err
+	}
+	existing.VolunteerLanguages = langFields.Languages
+	existing.VolunteerDialects = langFields.Dialects
+	existing.DialectOther = langFields.DialectOther
+	existing.Languages = FormatLanguagesDisplay(langFields)
+	if err := s.store.UpsertVolunteer(existing); err != nil {
+		return nil, err
+	}
+	return existing, nil
 }

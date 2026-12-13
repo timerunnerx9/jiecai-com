@@ -36,6 +36,18 @@ export function SiteHeader() {
     ...(user
       ? [{ href: "/help/mine", label: t("navMyHelp"), active: pathname === "/help/mine" }]
       : []),
+    ...(user
+      ? [{ href: "/profile", label: t("profile"), active: pathname === "/profile" }]
+      : []),
+    ...(user?.isAdmin
+      ? [
+          {
+            href: "/admin/volunteers",
+            label: t("adminNav"),
+            active: pathname.startsWith("/admin/"),
+          },
+        ]
+      : []),
     { href: "/faq", label: t("navFaq"), active: pathname === "/faq" },
     { href: "/privacy", label: t("navPrivacy"), active: pathname === "/privacy" },
   ];
