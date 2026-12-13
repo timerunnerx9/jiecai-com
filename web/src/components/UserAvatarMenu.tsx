@@ -23,19 +23,25 @@ export function userInitials(user: User): string {
 type Props = {
   compact?: boolean;
   onNavigate?: () => void;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function UserAvatarMenu({ compact = false, onNavigate }: Props) {
+export function UserAvatarMenu({ compact = false, onNavigate, onOpenChange }: Props) {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
+  function setOpen(next: boolean) {
+    setOpenState(next);
+    onOpenChange?.(next);
+  }
+
   useEffect(() => {
     if (!open) return;
-    function onDoc(e: MouseEvent) {
+    function onDoc(e: PointerEvent) {
       if (!rootRef.current?.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -43,12 +49,13 @@ export function UserAvatarMenu({ compact = false, onNavigate }: Props) {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("pointerdown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- attach while open
   }, [open]);
 
   if (!user) return null;
@@ -60,16 +67,18 @@ export function UserAvatarMenu({ compact = false, onNavigate }: Props) {
       <button
         type="button"
         className={`inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-white text-[var(--navy)] transition hover:border-[var(--accent)] ${
-          compact ? "h-10 w-10 justify-center" : "w-full px-3 py-2"
+          compact ? "h-9 w-9 justify-center sm:h-10 sm:w-10" : "w-full px-3 py-2"
         }`}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={menuId}
         aria-label={t("profile")}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <span
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--navy)] text-xs font-semibold text-white"
+          className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--navy)] text-xs font-semibold text-white ${
+            compact ? "h-7 w-7 sm:h-8 sm:w-8" : "h-8 w-8"
+          }`}
           aria-hidden
         >
           {initials}
@@ -85,7 +94,7 @@ export function UserAvatarMenu({ compact = false, onNavigate }: Props) {
         <div
           id={menuId}
           role="menu"
-          className={`absolute z-50 mt-2 min-w-[10.5rem] overflow-hidden rounded-xl border border-[var(--line)] bg-white py-1 shadow-[var(--shadow)] ${
+          className={`absolute z-[100] mt-2 min-w-[10.5rem] overflow-hidden rounded-xl border border-[var(--line)] bg-white py-1 shadow-[var(--shadow)] ${
             compact ? "right-0" : "left-0 right-0"
           }`}
         >
