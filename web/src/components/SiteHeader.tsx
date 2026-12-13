@@ -105,6 +105,14 @@ export function SiteHeader() {
           <a href="mailto:hello@jiecai.com" className="btn-primary text-sm">
             {t("contact")}
           </a>
+          {user?.isAdmin && (
+            <Link
+              href="/admin/volunteers"
+              className="whitespace-nowrap rounded-lg border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--navy)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              审核
+            </Link>
+          )}
           {user && (
             <button
               type="button"
@@ -169,6 +177,14 @@ export function SiteHeader() {
               <a href="mailto:hello@jiecai.com" className="btn-primary w-full">
                 {t("contact")}
               </a>
+              {user?.isAdmin && (
+                <Link
+                  href="/admin/volunteers"
+                  className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+                >
+                  志愿者审核
+                </Link>
+              )}
               {user && (
                 <button
                   type="button"

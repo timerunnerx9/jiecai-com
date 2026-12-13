@@ -78,6 +78,11 @@ export default function VolunteerWorkspacePage() {
     }
   }, [token, q, status, stateFilter, sort, page, selected]);
 
+  const vettingStatus = user?.volunteerStatus || "";
+  const isApproved = user?.isVolunteer && vettingStatus === "approved";
+  const isPending = user?.isVolunteer && vettingStatus === "pending";
+  const isRejected = user?.isVolunteer && vettingStatus === "rejected";
+
   useEffect(() => {
     if (!loading && !user) {
       router.replace("/");
@@ -89,11 +94,12 @@ export default function VolunteerWorkspacePage() {
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (user?.isVolunteer && token) {
+    // Only approved volunteers may load help-request PII.
+    if (isApproved && token) {
       load();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on filter/page changes only
-  }, [user, token, q, status, stateFilter, sort, page]);
+  }, [isApproved, token, q, status, stateFilter, sort, page]);
 
   async function openDetail(item: HelpRequest) {
     if (!token) return;
@@ -162,6 +168,32 @@ export default function VolunteerWorkspacePage() {
       <main>
         <SiteHeader />
         <p className="shell py-20 text-[var(--muted)]">加载中…</p>
+      </main>
+    );
+  }
+
+  if (isPending || isRejected || (user.isVolunteer && !isApproved)) {
+    const pending = isPending || (!isRejected && !isApproved);
+    return (
+      <main className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <section className="shell flex-1 space-y-4 pb-10 pt-3 sm:pb-16 sm:pt-4">
+          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
+            ← 返回
+          </Link>
+          <div className="panel rise max-w-xl space-y-3 p-6 sm:p-8">
+            <p className="status-pill w-fit">{pending ? "待审核" : "未通过"}</p>
+            <h1 className="brand text-3xl sm:text-4xl">
+              {pending ? "志愿者资格审核中" : "志愿者申请未通过"}
+            </h1>
+            <p className="text-sm text-[var(--muted)] sm:text-base">
+              {pending
+                ? "你的申请已提交。审核通过前无法查看求助内容或联系方式，请耐心等待管理员审核。"
+                : "本次申请未通过审核，因此无法访问求助信息。如有疑问请联系平台管理员。"}
+            </p>
+          </div>
+        </section>
+        <SiteFooter />
       </main>
     );
   }
