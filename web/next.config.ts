@@ -11,6 +11,20 @@ function apiOrigin(): string {
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    // Allow in-page mic for Web Speech / keyboard dictation; do not block microphone.
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "microphone=(self)",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const origin = apiOrigin();
     return [
