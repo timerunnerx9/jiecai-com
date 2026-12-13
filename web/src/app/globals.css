@@ -16,6 +16,17 @@
   --shadow: 0 16px 36px rgba(26, 43, 60, 0.08);
   /* Sticky SiteHeader offsets below the always-on test-mode banner */
   --test-mode-banner-height: 2.25rem;
+  /* SiteHeader bar (brand row + padding) above #mobile-nav — mobile py-3 */
+  --site-header-bar-height: 5rem;
+}
+
+/* Scrollable hamburger panel: body is overflow-locked while open */
+#mobile-nav {
+  max-height: calc(100vh - var(--test-mode-banner-height) - var(--site-header-bar-height));
+  max-height: calc(100dvh - var(--test-mode-banner-height) - var(--site-header-bar-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 @theme inline {

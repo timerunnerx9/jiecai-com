@@ -212,6 +212,7 @@ export function SiteHeader() {
                 href={item.href}
                 className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
                 data-active={item.active ? "true" : "false"}
+                onClick={() => setOpen(false)}
               >
                 {item.label}
               </Link>
@@ -219,13 +220,18 @@ export function SiteHeader() {
             <Link
               href="/memorial"
               className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+              onClick={() => setOpen(false)}
             >
               {t("memorial")}
             </Link>
             <div className="mt-2 flex flex-col gap-3 border-t border-[var(--line)] px-3 pt-4">
               <LanguageSelect className="w-full justify-between" />
               {hasContactEmail ? (
-                <a href={CONTACT_MAILTO} className="btn-primary w-full">
+                <a
+                  href={CONTACT_MAILTO}
+                  className="btn-primary w-full"
+                  onClick={() => setOpen(false)}
+                >
                   {t("contact")}
                 </a>
               ) : null}
@@ -233,6 +239,7 @@ export function SiteHeader() {
                 <Link
                   href="/admin/volunteers"
                   className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+                  onClick={() => setOpen(false)}
                 >
                   志愿者审核
                 </Link>
