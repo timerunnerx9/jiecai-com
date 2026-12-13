@@ -237,20 +237,28 @@ func (s *Store) GetVolunteer(userID string) (*Volunteer, error) {
 }
 
 func (s *Store) CreateHelpRequest(r *HelpRequest) error {
-	if r.ShortID == "" {
-		r.ShortID = ShortIDFromUUID(r.ID)
-	}
 	userID := nullIfEmpty(r.UserID)
 	if s.driver == driverSQLite {
 		userID = r.UserID // sqlite schema uses TEXT NOT NULL DEFAULT ''
 	}
-	_, err := s.db.Exec(s.rebind(
-		`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, state, city, notes, created_at, updated_at, short_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		r.ID, userID, r.Story, r.Phone, r.Email, r.ContactName, r.Status, r.State, r.City, r.Notes,
-		s.timeArg(r.CreatedAt), s.timeArg(r.UpdatedAt), r.ShortID,
-	)
-	return err
+	var lastErr error
+	for n := shortIDMinHex; n <= shortIDMaxHex; n++ {
+		r.ShortID = shortIDFromUUID(r.ID, n)
+		_, err := s.db.Exec(s.rebind(
+			`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, state, city, notes, created_at, updated_at, short_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			r.ID, userID, r.Story, r.Phone, r.Email, r.ContactName, r.Status, r.State, r.City, r.Notes,
+			s.timeArg(r.CreatedAt), s.timeArg(r.UpdatedAt), r.ShortID,
+		)
+		if err == nil {
+			return nil
+		}
+		if !isUniqueViolation(err) {
+			return err
+		}
+		lastErr = err
+	}
+	return fmt.Errorf("short_id collision exhausted for %s: %w", r.ID, lastErr)
 }
 
 func (s *Store) ListHelpRequests() ([]HelpRequest, error) {
