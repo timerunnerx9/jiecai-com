@@ -110,6 +110,7 @@ func main() {
 		api.Group(func(priv chi.Router) {
 			priv.Use(s.requireAuth)
 			priv.Get("/me", s.handleMe)
+			priv.Get("/me/help-requests", s.handleListMyHelp)
 			priv.Post("/volunteer/signup", s.handleVolunteerSignup)
 			priv.Get("/volunteer/me", s.handleVolunteerMe)
 
@@ -337,6 +338,25 @@ func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 			IsVolunteer:  u.IsVolunteer,
 		},
 	})
+}
+
+func (s *server) handleListMyHelp(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	q := r.URL.Query()
+	page := 1
+	pageSize := 20
+	if v := q.Get("page"); v != "" {
+		fmt.Sscanf(v, "%d", &page)
+	}
+	if v := q.Get("pageSize"); v != "" {
+		fmt.Sscanf(v, "%d", &pageSize)
+	}
+	res, err := s.help.ListMine(u.ID, page, pageSize)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "加载失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {

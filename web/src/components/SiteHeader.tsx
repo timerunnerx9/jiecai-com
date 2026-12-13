@@ -18,6 +18,7 @@ export function SiteHeader() {
     { href: "/", label: t("navHome") },
     { href: "/about", label: t("navAbout") },
     { href: "/volunteers", label: t("navVolunteer") },
+    ...(user ? [{ href: "/help/mine", label: t("navMyHelp") }] : []),
     { href: "/faq", label: t("navFaq") },
     { href: "/privacy", label: t("navPrivacy") },
   ];
