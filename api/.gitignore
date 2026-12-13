@@ -2,3 +2,4 @@ jiecai.db
 jiecai.db-*
 /tmp/
 *.exe
+bin/

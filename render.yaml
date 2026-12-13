@@ -1,0 +1,29 @@
+# Free web service for the existing Go API in api/.
+# Neon Postgres is already created (project jiecai-com, database jiecai).
+# DATABASE_URL is a Render secret (sync: false). Do not put the connection string here.
+#
+# Native Go: Render installs the latest stable Go 1.x. As of December 2026 that
+# is 1.27.5, which is newer than the go 1.27.4 line in api/go.mod, so this
+# module builds without a Dockerfile. Native Go cannot pin a patch release.
+
+services:
+  - type: web
+    name: jiecai-api
+    runtime: go
+    plan: free
+    region: ohio
+    branch: main
+    rootDir: api
+    buildCommand: CGO_ENABLED=0 go build -ldflags "-s -w" -o bin/server ./cmd/server
+    startCommand: ./bin/server
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JIECAI_JWT_SECRET
+        generateValue: true
+      - key: JIECAI_CORS_ORIGINS
+        value: https://jiecai-com.vercel.app,http://localhost:3000,http://127.0.0.1:3000
+      - key: JIECAI_WEB_ORIGIN
+        value: https://jiecai-com.vercel.app
