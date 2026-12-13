@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s | Jiecai 杰财",
   },
   description:
-    "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助完成正式报警和求助。",
+    "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助报警和求助。报案由你本人提交或签字。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

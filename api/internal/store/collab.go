@@ -211,9 +211,10 @@ func (s *Store) CreateStageEvent(e *StageEvent) error {
 	}
 	_, err := s.db.Exec(s.rebind(
 		`INSERT INTO help_request_stage_events
-		 (id, help_request_id, from_stage, to_stage, changed_by_user_id, changed_by_name, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`),
-		e.ID, e.HelpRequestID, e.FromStage, e.ToStage, changedBy, e.ChangedByName, s.timeArg(e.CreatedAt),
+		 (id, help_request_id, from_stage, to_stage, changed_by_user_id, changed_by_name, note, police_report_number, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		e.ID, e.HelpRequestID, e.FromStage, e.ToStage, changedBy, e.ChangedByName,
+		e.Note, e.PoliceReportNumber, s.timeArg(e.CreatedAt),
 	)
 	return err
 }
@@ -228,7 +229,7 @@ func (s *Store) ListStageEvents(helpRequestID string) ([]StageEvent, error) {
 		userExpr = "COALESCE(changed_by_user_id::text, '')"
 	}
 	q := fmt.Sprintf(
-		`SELECT %s, %s, from_stage, to_stage, %s, changed_by_name, created_at
+		`SELECT %s, %s, from_stage, to_stage, %s, changed_by_name, note, police_report_number, created_at
 		 FROM help_request_stage_events
 		 WHERE help_request_id = ? ORDER BY created_at ASC`,
 		idExpr, helpExpr, userExpr,
@@ -244,7 +245,7 @@ func (s *Store) ListStageEvents(helpRequestID string) ([]StageEvent, error) {
 		var created any
 		if err := rows.Scan(
 			&e.ID, &e.HelpRequestID, &e.FromStage, &e.ToStage,
-			&e.ChangedByUserID, &e.ChangedByName, &created,
+			&e.ChangedByUserID, &e.ChangedByName, &e.Note, &e.PoliceReportNumber, &created,
 		); err != nil {
 			return nil, err
 		}
@@ -345,7 +346,8 @@ func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	}
 
 	query := fmt.Sprintf(
-		`SELECT %s, %s, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
+		`SELECT %s, %s, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city,
+		        consent_age_at, consent_contact_at, consent_truth_at, submitter_role
 		 FROM help_requests WHERE %s ORDER BY %s LIMIT ? OFFSET ?`,
 		idExpr, userExpr, whereSQL, order,
 	)
@@ -405,10 +407,11 @@ func (s *Store) GetVolunteerStats(userID string) (*VolunteerStats, error) {
 
 func scanHelpRequest(row scanner) (*HelpRequest, error) {
 	var r HelpRequest
-	var created, updated any
+	var created, updated, consentAge, consentContact, consentTruth any
 	if err := row.Scan(
 		&r.ID, &r.UserID, &r.Story, &r.Phone, &r.Email, &r.ContactName, &r.Status, &r.Stage, &r.Notes,
 		&created, &updated, &r.ShortID, &r.State, &r.City,
+		&consentAge, &consentContact, &consentTruth, &r.SubmitterRole,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -428,7 +431,27 @@ func scanHelpRequest(row scanner) (*HelpRequest, error) {
 	}
 	r.CreatedAt = ct
 	r.UpdatedAt = ut
+	if r.ConsentAgeAt, err = coerceTimePtr(consentAge); err != nil {
+		return nil, err
+	}
+	if r.ConsentContactAt, err = coerceTimePtr(consentContact); err != nil {
+		return nil, err
+	}
+	if r.ConsentTruthAt, err = coerceTimePtr(consentTruth); err != nil {
+		return nil, err
+	}
 	return &r, nil
+}
+
+func coerceTimePtr(v any) (*time.Time, error) {
+	t, err := coerceTime(v)
+	if err != nil {
+		return nil, err
+	}
+	if t.IsZero() {
+		return nil, nil
+	}
+	return &t, nil
 }
 
 func coerceTime(v any) (time.Time, error) {

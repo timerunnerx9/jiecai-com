@@ -67,12 +67,13 @@ func TestVolunteerLanguagesSignupAndPatch(t *testing.T) {
 	token := register("Lang Tester", "lang@example.com", "password123")
 
 	body := map[string]any{
-		"fullName":           "Lang Tester",
-		"phone":              "+15550001111",
-		"state":              "CA",
-		"volunteerLanguages": []string{"zh", "en"},
-		"volunteerDialects":  []string{"mandarin", "other"},
-		"dialectOther":       "  吴语 ",
+		"fullName":              "Lang Tester",
+		"phone":                 "+15550001111",
+		"state":                 "CA",
+		"volunteerLanguages":    []string{"zh", "en"},
+		"volunteerDialects":     []string{"mandarin", "other"},
+		"dialectOther":          "  吴语 ",
+		"acceptConfidentiality": true,
 	}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/volunteer/signup", bytes.NewReader(raw))

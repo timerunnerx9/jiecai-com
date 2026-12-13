@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS volunteers (
   volunteer_languages TEXT NOT NULL DEFAULT '[]',
   volunteer_dialects TEXT NOT NULL DEFAULT '[]',
   dialect_other TEXT NOT NULL DEFAULT '',
+  confidentiality_accepted_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT ''
 );
@@ -123,6 +124,10 @@ CREATE TABLE IF NOT EXISTS help_requests (
   state TEXT NOT NULL DEFAULT '',
   city TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
+  consent_age_at TEXT NOT NULL DEFAULT '',
+  consent_contact_at TEXT NOT NULL DEFAULT '',
+  consent_truth_at TEXT NOT NULL DEFAULT '',
+  submitter_role TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -134,6 +139,16 @@ CREATE TABLE IF NOT EXISTS help_request_stage_events (
   to_stage TEXT NOT NULL,
   changed_by_user_id TEXT NOT NULL DEFAULT '',
   changed_by_name TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  police_report_number TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pii_access_log (
+  id TEXT PRIMARY KEY,
+  volunteer_user_id TEXT NOT NULL,
+  help_request_id TEXT NOT NULL,
+  action TEXT NOT NULL DEFAULT 'view',
   created_at TEXT NOT NULL
 );
 
@@ -181,6 +196,8 @@ CREATE INDEX IF NOT EXISTS idx_request_notes_req ON request_notes(help_request_i
 CREATE INDEX IF NOT EXISTS idx_request_participants_user ON request_participants(volunteer_user_id);
 CREATE INDEX IF NOT EXISTS idx_feature_requests_created ON feature_requests(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_help_request_stage_events_req ON help_request_stage_events(help_request_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_pii_access_log_req ON pii_access_log(help_request_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pii_access_log_vol ON pii_access_log(volunteer_user_id, created_at DESC);
 `); err != nil {
 		return err
 	}
@@ -206,6 +223,13 @@ func (s *Store) ensureSQLiteColumns() error {
 		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "stage", `ALTER TABLE help_requests ADD COLUMN stage TEXT NOT NULL DEFAULT 'received'`, ""},
+		{"help_requests", "consent_age_at", `ALTER TABLE help_requests ADD COLUMN consent_age_at TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "consent_contact_at", `ALTER TABLE help_requests ADD COLUMN consent_contact_at TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "consent_truth_at", `ALTER TABLE help_requests ADD COLUMN consent_truth_at TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "submitter_role", `ALTER TABLE help_requests ADD COLUMN submitter_role TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_request_stage_events", "note", `ALTER TABLE help_request_stage_events ADD COLUMN note TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_request_stage_events", "police_report_number", `ALTER TABLE help_request_stage_events ADD COLUMN police_report_number TEXT NOT NULL DEFAULT ''`, ""},
+		{"volunteers", "confidentiality_accepted_at", `ALTER TABLE volunteers ADD COLUMN confidentiality_accepted_at TEXT NOT NULL DEFAULT ''`, ""},
 		{"users", "wechat_openid", `ALTER TABLE users ADD COLUMN wechat_openid TEXT NOT NULL DEFAULT ''`, ""},
 		{"users", "locale", `ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'`, ""},
 		{"users", "updated_at", `ALTER TABLE users ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`, ""},

@@ -46,6 +46,11 @@ export default function VolunteerWorkspacePage() {
   const [noteDraft, setNoteDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confidentialityNeeded, setConfidentialityNeeded] = useState(false);
+  const [confidentialityChecked, setConfidentialityChecked] = useState(false);
+  const [filingOpen, setFilingOpen] = useState(false);
+  const [filingNote, setFilingNote] = useState("");
+  const [filingReportNo, setFilingReportNo] = useState("");
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -74,7 +79,10 @@ export default function VolunteerWorkspacePage() {
       setPages(list.pages || 1);
       setTotal(list.total || 0);
       setStats(nextStats);
-      if (profile) setMeVolunteer(profile);
+      if (profile) {
+        setMeVolunteer(profile);
+        setConfidentialityNeeded(!profile.confidentialityAcceptedAt);
+      }
       if (selected) {
         const still = (list.items || []).find((i) => i.id === selected.id);
         if (still) {
@@ -83,6 +91,10 @@ export default function VolunteerWorkspacePage() {
         }
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 403 && err.message.includes("保密")) {
+        setConfidentialityNeeded(true);
+        return;
+      }
       setError(err instanceof ApiError ? err.message : "加载失败");
     }
   }, [token, q, status, stateFilter, sort, page, selected]);
@@ -140,16 +152,47 @@ export default function VolunteerWorkspacePage() {
     }
   }
 
-  async function updateStage(nextStage: string) {
+  async function updateStage(
+    nextStage: string,
+    extra?: { confirmationNote?: string; policeReportNumber?: string },
+  ) {
     if (!token || !selected) return;
+    const current = selected.stage || "received";
+    if (nextStage === "filed_police" && current !== "filed_police" && !extra?.confirmationNote?.trim()) {
+      setFilingNote("");
+      setFilingReportNo("");
+      setFilingOpen(true);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const updated = await api.updateHelpStage(token, selected.id, { stage: nextStage });
+      const updated = await api.updateHelpStage(token, selected.id, {
+        stage: nextStage,
+        confirmationNote: extra?.confirmationNote,
+        policeReportNumber: extra?.policeReportNumber,
+      });
       setSelected(updated);
+      setFilingOpen(false);
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "更新进度失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptConfidentiality() {
+    if (!token || !confidentialityChecked) return;
+    setBusy(true);
+    setError("");
+    try {
+      const profile = await api.acceptConfidentiality(token);
+      setMeVolunteer(profile);
+      setConfidentialityNeeded(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "提交失败");
     } finally {
       setBusy(false);
     }
@@ -206,6 +249,43 @@ export default function VolunteerWorkspacePage() {
     );
   }
 
+  if (isApproved && confidentialityNeeded) {
+    return (
+      <main className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <section className="shell flex-1 space-y-4 pb-10 pt-3 sm:pb-16 sm:pt-4">
+          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
+            ← 返回
+          </Link>
+          <div className="panel rise max-w-xl space-y-4 p-6 sm:p-8">
+            <h1 className="brand text-3xl sm:text-4xl">{t("confidentialityTitle")}</h1>
+            <p className="text-sm leading-7 text-[var(--muted)] sm:text-base">{t("confidentialityLead")}</p>
+            <p className="text-sm leading-7 text-[var(--navy)]">{t("confidentialityItems")}</p>
+            <label className="flex items-start gap-3 text-sm leading-6">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                checked={confidentialityChecked}
+                onChange={(e) => setConfidentialityChecked(e.target.checked)}
+              />
+              <span>{t("confidentialityAccept")}</span>
+            </label>
+            {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+            <button
+              type="button"
+              className="btn-primary w-full sm:w-auto"
+              disabled={busy || !confidentialityChecked}
+              onClick={acceptConfidentiality}
+            >
+              {t("confidentialityContinue")}
+            </button>
+          </div>
+        </section>
+        <SiteFooter />
+      </main>
+    );
+  }
+
   if (isPending || isRejected) {
     return (
       <main className="flex min-h-screen flex-col">
@@ -234,6 +314,7 @@ export default function VolunteerWorkspacePage() {
   const notes = asNotes(selected?.notes);
   const isAssignee =
     !!user && !!selected?.participants?.some((p) => p.userId === user.id);
+  const canMutate = isAssignee || Boolean(user?.isAdmin);
   const currentStage = selected?.stage || "received";
   const prevStage = adjacentStage(currentStage, -1);
   const nextStage = adjacentStage(currentStage, 1);
@@ -366,6 +447,9 @@ export default function VolunteerWorkspacePage() {
                       <span className="status-pill shrink-0">{statusLabel[item.status] || item.status}</span>
                     </div>
                     <p className="mt-2 line-clamp-2 text-sm text-[var(--muted)]">{item.story}</p>
+                    {item.piiMasked && (
+                      <p className="mt-1 text-xs text-[var(--accent-deep)]">{t("piiMaskedHint")}</p>
+                    )}
                     <p className="mt-2 text-xs text-[var(--muted)]">
                       {item.state ? `${stateLabel(item.state)} · ` : ""}
                       {new Date(item.createdAt).toLocaleString("zh-CN")} · {daysLabel(item.daysOpen)}
@@ -431,15 +515,22 @@ export default function VolunteerWorkspacePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-[var(--bg)] p-4">
                     <p className="text-xs text-[var(--muted)]">回电号码</p>
-                    <a className="mt-1 block text-lg font-medium text-[var(--accent)]" href={`tel:${selected.phone}`}>
-                      {selected.phone}
-                    </a>
+                    {selected.piiMasked ? (
+                      <p className="mt-1 text-lg font-medium text-[var(--navy)]">{selected.phone}</p>
+                    ) : (
+                      <a className="mt-1 block text-lg font-medium text-[var(--accent)]" href={`tel:${selected.phone}`}>
+                        {selected.phone}
+                      </a>
+                    )}
                   </div>
                   <div className="rounded-xl bg-[var(--bg)] p-4">
                     <p className="text-xs text-[var(--muted)]">邮箱</p>
                     <p className="mt-1">{selected.email || "未提供"}</p>
                   </div>
                 </div>
+                {selected.piiMasked && (
+                  <p className="text-sm text-[var(--muted)]">{t("piiJoinForFull")}</p>
+                )}
 
                 <div>
                   <p className="mb-2 text-sm font-medium">事情描述</p>
@@ -456,7 +547,7 @@ export default function VolunteerWorkspacePage() {
                 />
 
                 <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-                  {isAssignee ? (
+                  {canMutate ? (
                     <>
                       <button
                         type="button"
@@ -529,20 +620,66 @@ export default function VolunteerWorkspacePage() {
                   </form>
                 </div>
 
+                {filingOpen && (
+                  <div className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-4">
+                    <p className="font-semibold text-[var(--navy)]">{t("stageFiledPoliceConfirmTitle")}</p>
+                    <p className="text-sm leading-6 text-[var(--muted)]">{t("stageFiledPoliceConfirmHint")}</p>
+                    <label className="block space-y-2 text-sm">
+                      <span>{t("stageFiledPoliceConfirmNote")}</span>
+                      <textarea
+                        className="field min-h-20 resize-y"
+                        value={filingNote}
+                        onChange={(e) => setFilingNote(e.target.value)}
+                      />
+                    </label>
+                    <label className="block space-y-2 text-sm">
+                      <span>{t("stageFiledPoliceReportNo")}</span>
+                      <input
+                        className="field"
+                        value={filingReportNo}
+                        onChange={(e) => setFilingReportNo(e.target.value)}
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn-primary w-full sm:w-auto"
+                        disabled={busy || !filingNote.trim()}
+                        onClick={() =>
+                          updateStage("filed_police", {
+                            confirmationNote: filingNote.trim(),
+                            policeReportNumber: filingReportNo.trim() || undefined,
+                          })
+                        }
+                      >
+                        {t("stageFiledPoliceConfirmSubmit")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary w-full sm:w-auto"
+                        disabled={busy}
+                        onClick={() => setFilingOpen(false)}
+                      >
+                        {t("back")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("contacted")}>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy || !canMutate} onClick={() => updateStatus("contacted")}>
                     标记已联系
                   </button>
-                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("in_progress")}>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy || !canMutate} onClick={() => updateStatus("in_progress")}>
                     协助中
                   </button>
-                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("closed")}>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy || !canMutate} onClick={() => updateStatus("closed")}>
                     标记结案
                   </button>
-                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("cancelled")}>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy || !canMutate} onClick={() => updateStatus("cancelled")}>
                     标记取消
                   </button>
-                  <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("resolved")}>
+                  <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy || !canMutate} onClick={() => updateStatus("resolved")}>
                     标记完成
                   </button>
                 </div>

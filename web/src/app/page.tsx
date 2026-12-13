@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { HelpIcon, VolunteerIcon } from "@/components/RoleIcons";
+import { LegalDisclaimer } from "@/components/LegalDisclaimer";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useI18n } from "@/lib/i18n";
@@ -55,6 +56,8 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
+
+        <LegalDisclaimer className="mx-auto max-w-2xl text-center" />
       </section>
 
       <SiteFooter />

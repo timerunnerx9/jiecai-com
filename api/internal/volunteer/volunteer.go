@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	ErrNameRequired  = errors.New("full name required")
-	ErrPhoneRequired = errors.New("phone required")
-	ErrStateRequired = errors.New("state required")
+	ErrNameRequired            = errors.New("full name required")
+	ErrPhoneRequired           = errors.New("phone required")
+	ErrStateRequired           = errors.New("state required")
+	ErrConfidentialityRequired = errors.New("confidentiality agreement required")
 )
 
 type Service struct {
@@ -24,16 +25,17 @@ func NewService(s *store.Store) *Service {
 }
 
 type SignupInput struct {
-	FullName           string   `json:"fullName"`
-	Phone              string   `json:"phone"`
-	Email              string   `json:"email"`
-	State              string   `json:"state"`
-	City               string   `json:"city"`
-	Languages          string   `json:"languages"`
-	VolunteerLanguages []string `json:"volunteerLanguages"`
-	VolunteerDialects  []string `json:"volunteerDialects"`
-	DialectOther       string   `json:"dialectOther"`
-	Bio                string   `json:"bio"`
+	FullName              string   `json:"fullName"`
+	Phone                 string   `json:"phone"`
+	Email                 string   `json:"email"`
+	State                 string   `json:"state"`
+	City                  string   `json:"city"`
+	Languages             string   `json:"languages"`
+	VolunteerLanguages    []string `json:"volunteerLanguages"`
+	VolunteerDialects     []string `json:"volunteerDialects"`
+	DialectOther          string   `json:"dialectOther"`
+	Bio                   string   `json:"bio"`
+	AcceptConfidentiality bool     `json:"acceptConfidentiality"`
 }
 
 type UpdateLanguagesInput struct {
@@ -77,21 +79,25 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 	if err != nil {
 		return nil, err
 	}
+	if !in.AcceptConfidentiality {
+		return nil, ErrConfidentialityRequired
+	}
 
 	v := &store.Volunteer{
-		UserID:             userID,
-		FullName:           fullName,
-		Phone:              phone,
-		Email:              email,
-		State:              state,
-		City:               city,
-		Languages:          FormatLanguagesDisplay(langFields),
-		VolunteerLanguages: langFields.Languages,
-		VolunteerDialects:  langFields.Dialects,
-		DialectOther:       langFields.DialectOther,
-		Bio:                strings.TrimSpace(in.Bio),
-		Status:             store.VolunteerStatusPending,
-		CreatedAt:          time.Now().UTC(),
+		UserID:                    userID,
+		FullName:                  fullName,
+		Phone:                     phone,
+		Email:                     email,
+		State:                     state,
+		City:                      city,
+		Languages:                 FormatLanguagesDisplay(langFields),
+		VolunteerLanguages:        langFields.Languages,
+		VolunteerDialects:         langFields.Dialects,
+		DialectOther:              langFields.DialectOther,
+		Bio:                       strings.TrimSpace(in.Bio),
+		Status:                    store.VolunteerStatusPending,
+		ConfidentialityAcceptedAt: ptrTime(time.Now().UTC()),
+		CreatedAt:                 time.Now().UTC(),
 	}
 	if err := s.store.UpsertVolunteer(v); err != nil {
 		return nil, err
@@ -104,6 +110,17 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 
 func (s *Service) Get(userID string) (*store.Volunteer, error) {
 	return s.store.GetVolunteer(userID)
+}
+
+func (s *Service) AcceptConfidentiality(userID string) (*store.Volunteer, error) {
+	if err := s.store.SetConfidentialityAccepted(userID, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	return s.store.GetVolunteer(userID)
+}
+
+func ptrTime(t time.Time) *time.Time {
+	return &t
 }
 
 func (s *Service) List(status string) ([]store.Volunteer, error) {

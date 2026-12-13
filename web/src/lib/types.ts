@@ -44,6 +44,8 @@ export type StageEvent = {
   toStage: string;
   changedByUserId?: string;
   changedByName?: string;
+  note?: string;
+  policeReportNumber?: string;
   createdAt: string;
 };
 
@@ -65,6 +67,11 @@ export type HelpRequest = {
   daysOpen?: number;
   participants?: Participant[];
   stageEvents?: StageEvent[];
+  consentAgeAt?: string;
+  consentContactAt?: string;
+  consentTruthAt?: string;
+  submitterRole?: "self" | "authorized" | string;
+  piiMasked?: boolean;
 };
 
 export const HELP_STAGE_ORDER: HelpStage[] = [
@@ -105,6 +112,7 @@ export type Volunteer = {
   dialectOther?: string;
   bio?: string;
   status?: VolunteerStatus | string;
+  confidentialityAcceptedAt?: string;
   createdAt: string;
   updatedAt?: string;
 };

@@ -170,6 +170,10 @@ export const api = {
       contactName?: string;
       state?: string;
       city?: string;
+      consentAge: boolean;
+      consentContact: boolean;
+      consentTruth: boolean;
+      submitterRole: "self" | "authorized";
     },
     token?: string | null,
   ) {
@@ -200,7 +204,11 @@ export const api = {
       token,
     );
   },
-  updateHelpStage(token: string, id: string, body: { stage: string }) {
+  updateHelpStage(
+    token: string,
+    id: string,
+    body: { stage: string; confirmationNote?: string; policeReportNumber?: string },
+  ) {
     return request<HelpRequest>(
       `/help-requests/${id}/stage`,
       { method: "PATCH", body: JSON.stringify(body) },
@@ -237,6 +245,7 @@ export const api = {
       volunteerDialects?: string[];
       dialectOther?: string;
       bio?: string;
+      acceptConfidentiality: boolean;
     },
   ) {
     return request<Volunteer>(
@@ -247,6 +256,13 @@ export const api = {
   },
   volunteerMe(token: string) {
     return request<Volunteer>("/volunteer/me", {}, token);
+  },
+  acceptConfidentiality(token: string) {
+    return request<Volunteer>(
+      "/volunteer/me/confidentiality",
+      { method: "POST", body: "{}" },
+      token,
+    );
   },
   updateVolunteerLanguages(
     token: string,
