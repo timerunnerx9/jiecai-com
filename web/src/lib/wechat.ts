@@ -19,14 +19,14 @@ export async function fetchWeChatStatus(): Promise<WeChatStatus> {
   try {
     const res = await fetch(`${API_BASE}/auth/wechat/status`, { cache: "no-store" });
     if (!res.ok) {
-      return { enabled: true, mode: "demo" };
+      return { enabled: false, mode: "demo" };
     }
     const data = (await res.json()) as { enabled?: boolean; mode?: string };
     return {
-      enabled: data.enabled !== false,
+      enabled: data.enabled === true,
       mode: data.mode === "oauth" ? "oauth" : "demo",
     };
   } catch {
-    return { enabled: true, mode: "demo" };
+    return { enabled: false, mode: "demo" };
   }
 }

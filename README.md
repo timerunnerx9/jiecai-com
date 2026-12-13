@@ -86,7 +86,7 @@ For the full sandbox Neon dataset (fixed UUIDs, all statuses), see [Seeding sand
 
 ### Product flow
 
-1. Register or sign in (email, phone, or the Google demo form; WeChat is not open).
+1. Register or sign in (email or phone). The Google/WeChat demo forms stay off unless `JIECAI_ENABLE_DEMO_AUTH` is set locally.
 2. Choose **我是志愿者** or **我需要帮助**.
 3. Someone who needs help types or dictates a story (Mandarin, browser speech). Phone is required.
 4. A volunteer completes a profile, then uses the dashboard to read requests, call back, and update status.
