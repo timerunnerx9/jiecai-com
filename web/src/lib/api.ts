@@ -226,6 +226,9 @@ export const api = {
       state: string;
       city?: string;
       languages?: string;
+      volunteerLanguages: string[];
+      volunteerDialects?: string[];
+      dialectOther?: string;
       bio?: string;
     },
   ) {
@@ -237,6 +240,20 @@ export const api = {
   },
   volunteerMe(token: string) {
     return request<Volunteer>("/volunteer/me", {}, token);
+  },
+  updateVolunteerLanguages(
+    token: string,
+    body: {
+      volunteerLanguages: string[];
+      volunteerDialects?: string[];
+      dialectOther?: string;
+    },
+  ) {
+    return request<Volunteer>(
+      "/volunteer/me",
+      { method: "PATCH", body: JSON.stringify(body) },
+      token,
+    );
   },
   listFeatureRequests() {
     return request<{ items: FeatureRequest[] }>("/feature-requests");

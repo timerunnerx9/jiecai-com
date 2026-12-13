@@ -4,19 +4,25 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { VolunteerLanguagesFields } from "@/components/VolunteerLanguagesFields";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { US_STATES } from "@/lib/us-states";
+import { DIALECT_OTHER_MAX } from "@/lib/volunteer-languages";
 
 export default function VolunteerPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const { user, token, loading, refresh } = useAuth();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [state, setState] = useState("");
   const [city, setCity] = useState("");
-  const [languages, setLanguages] = useState("中文, English");
+  const [volunteerLanguages, setVolunteerLanguages] = useState<string[]>(["zh", "en"]);
+  const [volunteerDialects, setVolunteerDialects] = useState<string[]>(["mandarin"]);
+  const [dialectOther, setDialectOther] = useState("");
   const [bio, setBio] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +58,22 @@ export default function VolunteerPage() {
       setError("请选择可协助的州 / 地区");
       return;
     }
+    if (volunteerLanguages.length === 0) {
+      setError(t("volLangRequired"));
+      return;
+    }
+    if (volunteerLanguages.includes("zh") && volunteerDialects.length === 0) {
+      setError(t("volDialectRequired"));
+      return;
+    }
+    if (volunteerDialects.includes("other") && !dialectOther.trim()) {
+      setError(t("volDialectOtherRequired"));
+      return;
+    }
+    if (dialectOther.trim().length > DIALECT_OTHER_MAX) {
+      setError(t("volDialectOtherRequired"));
+      return;
+    }
     setSubmitting(true);
     try {
       await api.volunteerSignup(token, {
@@ -60,7 +82,9 @@ export default function VolunteerPage() {
         email: email.trim() || undefined,
         state,
         city: city.trim() || undefined,
-        languages: languages.trim() || undefined,
+        volunteerLanguages,
+        volunteerDialects: volunteerLanguages.includes("zh") ? volunteerDialects : [],
+        dialectOther: volunteerDialects.includes("other") ? dialectOther.trim() : "",
         bio: bio.trim() || undefined,
       });
       await refresh();
@@ -91,7 +115,7 @@ export default function VolunteerPage() {
           </Link>
           <h1 className="brand text-3xl sm:text-4xl">志愿者注册</h1>
           <p className="text-sm text-[var(--muted)] sm:text-base">
-            请选择你主要协助的州，方便按地区匹配求助。提交后需管理员审核通过，方可查看求助信息。
+            请选择你主要协助的州与语言，方便按地区和语言匹配求助。提交后需管理员审核通过，方可查看求助信息。
           </p>
         </div>
 
@@ -151,14 +175,17 @@ export default function VolunteerPage() {
               />
             </label>
           </div>
-          <label className="block space-y-2 text-sm">
-            <span>语言能力</span>
-            <input
-              className="field"
-              value={languages}
-              onChange={(e) => setLanguages(e.target.value)}
-            />
-          </label>
+
+          <VolunteerLanguagesFields
+            languages={volunteerLanguages}
+            dialects={volunteerDialects}
+            dialectOther={dialectOther}
+            onLanguagesChange={setVolunteerLanguages}
+            onDialectsChange={setVolunteerDialects}
+            onDialectOtherChange={setDialectOther}
+            disabled={submitting}
+          />
+
           <label className="block space-y-2 text-sm">
             <span>简介</span>
             <textarea

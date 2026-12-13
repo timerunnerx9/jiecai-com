@@ -7,8 +7,10 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { HelpRequest, RequestNote, VolunteerStats } from "@/lib/types";
+import type { HelpRequest, RequestNote, Volunteer, VolunteerStats } from "@/lib/types";
 import { stateLabel, US_STATES } from "@/lib/us-states";
+import { formatVolunteerLanguages } from "@/lib/volunteer-languages";
+import { useI18n } from "@/lib/i18n";
 
 const statusLabel: Record<string, string> = {
   new: "新求助",
@@ -32,10 +34,12 @@ function daysLabel(days?: number) {
 
 export default function VolunteerWorkspacePage() {
   const router = useRouter();
+  const { t } = useI18n();
   const { user, token, loading } = useAuth();
   const [items, setItems] = useState<HelpRequest[]>([]);
   const [selected, setSelected] = useState<HelpRequest | null>(null);
   const [stats, setStats] = useState<VolunteerStats | null>(null);
+  const [meVolunteer, setMeVolunteer] = useState<Volunteer | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,7 +55,7 @@ export default function VolunteerWorkspacePage() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [list, nextStats] = await Promise.all([
+      const [list, nextStats, profile] = await Promise.all([
         api.listHelp(token, {
           q,
           status,
@@ -61,11 +65,13 @@ export default function VolunteerWorkspacePage() {
           pageSize: 8,
         }),
         api.volunteerStats(token),
+        api.volunteerMe(token).catch(() => null),
       ]);
       setItems(list.items || []);
       setPages(list.pages || 1);
       setTotal(list.total || 0);
       setStats(nextStats);
+      if (profile) setMeVolunteer(profile);
       if (selected) {
         const still = (list.items || []).find((i) => i.id === selected.id);
         if (still) {
@@ -220,6 +226,18 @@ export default function VolunteerWorkspacePage() {
             </Link>
             <h1 className="brand mt-1 text-3xl sm:mt-2 sm:text-4xl">互助工作台</h1>
             <p className="mt-2 text-sm text-[var(--muted)] sm:text-base">一起跟进求助、留言协作、协助报案</p>
+            {meVolunteer && (
+              <p className="mt-2 text-sm text-[var(--navy)]">
+                <span className="text-[var(--muted)]">{t("workspaceLanguages")}：</span>
+                {formatVolunteerLanguages(meVolunteer) || "—"}
+                <Link
+                  href="/profile"
+                  className="ml-2 font-semibold text-[var(--accent)] underline-offset-2 hover:underline"
+                >
+                  {t("workspaceEditLanguages")}
+                </Link>
+              </p>
+            )}
           </div>
           <button type="button" className="btn-secondary w-full sm:w-auto" onClick={load}>
             刷新

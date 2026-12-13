@@ -56,10 +56,12 @@ func TestVolunteerEndpointGating(t *testing.T) {
 
 	signup := func(token string) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]string{
-			"fullName": "待审志愿者",
-			"phone":    "+15550001111",
-			"state":    "CA",
+		body, _ := json.Marshal(map[string]any{
+			"fullName":           "待审志愿者",
+			"phone":              "+15550001111",
+			"state":              "CA",
+			"volunteerLanguages": []string{"zh", "en"},
+			"volunteerDialects":  []string{"mandarin"},
 		})
 		req := httptest.NewRequest(http.MethodPost, "/api/volunteer/signup", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
