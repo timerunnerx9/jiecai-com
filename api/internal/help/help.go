@@ -14,6 +14,7 @@ var (
 	ErrStoryRequired = errors.New("story required")
 	ErrPhoneRequired = errors.New("phone required")
 	ErrInvalidStatus = errors.New("invalid status")
+	ErrNoteRequired  = errors.New("note required")
 )
 
 var allowedStatuses = map[string]bool{
@@ -36,6 +37,30 @@ type CreateInput struct {
 	Phone       string `json:"phone"`
 	Email       string `json:"email"`
 	ContactName string `json:"contactName"`
+	State       string `json:"state"`
+	City        string `json:"city"`
+}
+
+type Detail struct {
+	store.HelpRequest
+	Notes        []store.RequestNote  `json:"notes"`
+	Participants []store.Participant  `json:"participants"`
+}
+
+func daysOpen(created time.Time) int {
+	d := int(time.Since(created).Hours() / 24)
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
+func withDays(r *store.HelpRequest) *store.HelpRequest {
+	if r == nil {
+		return nil
+	}
+	r.DaysOpen = daysOpen(r.CreatedAt)
+	return r
 }
 
 func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, error) {
@@ -49,13 +74,17 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 	}
 
 	now := time.Now().UTC()
+	id := uuid.NewString()
 	r := &store.HelpRequest{
-		ID:          uuid.NewString(),
+		ID:          id,
+		ShortID:     store.ShortIDFromUUID(id),
 		UserID:      userID,
 		Story:       story,
 		Phone:       phone,
 		Email:       strings.TrimSpace(in.Email),
 		ContactName: strings.TrimSpace(in.ContactName),
+		State:       strings.ToUpper(strings.TrimSpace(in.State)),
+		City:        strings.TrimSpace(in.City),
 		Status:      "new",
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -63,36 +92,105 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 	if err := s.store.CreateHelpRequest(r); err != nil {
 		return nil, err
 	}
-	return r, nil
+	return withDays(r), nil
 }
 
-func (s *Service) List() ([]store.HelpRequest, error) {
-	items, err := s.store.ListHelpRequests()
+func (s *Service) List(f store.HelpListFilter) (*store.HelpListResult, error) {
+	res, err := s.store.QueryHelpRequests(f)
 	if err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []store.HelpRequest{}
+	for i := range res.Items {
+		res.Items[i].DaysOpen = daysOpen(res.Items[i].CreatedAt)
 	}
-	return items, nil
+	return res, nil
 }
 
-func (s *Service) Get(id string) (*store.HelpRequest, error) {
-	return s.store.GetHelpRequest(id)
+func (s *Service) GetDetail(id string) (*Detail, error) {
+	r, err := s.store.GetHelpRequest(id)
+	if err != nil {
+		return nil, err
+	}
+	withDays(r)
+	notes, err := s.store.ListRequestNotes(r.ID)
+	if err != nil {
+		return nil, err
+	}
+	parts, err := s.store.ListParticipants(r.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Detail{HelpRequest: *r, Notes: notes, Participants: parts}, nil
 }
 
 type UpdateInput struct {
 	Status string `json:"status"`
-	Notes  string `json:"notes"`
 }
 
-func (s *Service) Update(id string, in UpdateInput) (*store.HelpRequest, error) {
+func (s *Service) UpdateStatus(id string, in UpdateInput) (*Detail, error) {
 	status := strings.TrimSpace(in.Status)
 	if status == "" || !allowedStatuses[status] {
 		return nil, ErrInvalidStatus
 	}
-	if err := s.store.UpdateHelpRequestStatus(id, status, strings.TrimSpace(in.Notes)); err != nil {
+	r, err := s.store.GetHelpRequest(id)
+	if err != nil {
 		return nil, err
 	}
-	return s.store.GetHelpRequest(id)
+	if err := s.store.UpdateHelpRequestStatus(r.ID, status); err != nil {
+		return nil, err
+	}
+	return s.GetDetail(r.ID)
+}
+
+type NoteInput struct {
+	Body string `json:"body"`
+}
+
+func (s *Service) AddNote(helpID, volunteerUserID, volunteerName string, in NoteInput) (*Detail, error) {
+	body := strings.TrimSpace(in.Body)
+	if body == "" {
+		return nil, ErrNoteRequired
+	}
+	r, err := s.store.GetHelpRequest(helpID)
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(volunteerName)
+	if name == "" {
+		name = "志愿者"
+	}
+	if err := s.store.AddParticipant(r.ID, volunteerUserID, name); err != nil {
+		return nil, err
+	}
+	note := &store.RequestNote{
+		ID:              uuid.NewString(),
+		HelpRequestID:   r.ID,
+		VolunteerUserID: volunteerUserID,
+		VolunteerName:   name,
+		Body:            body,
+		CreatedAt:       time.Now().UTC(),
+	}
+	if err := s.store.CreateRequestNote(note); err != nil {
+		return nil, err
+	}
+	return s.GetDetail(r.ID)
+}
+
+func (s *Service) Join(helpID, volunteerUserID, volunteerName string) (*Detail, error) {
+	r, err := s.store.GetHelpRequest(helpID)
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(volunteerName)
+	if name == "" {
+		name = "志愿者"
+	}
+	if err := s.store.AddParticipant(r.ID, volunteerUserID, name); err != nil {
+		return nil, err
+	}
+	return s.GetDetail(r.ID)
+}
+
+func (s *Service) Stats(volunteerUserID string) (*store.VolunteerStats, error) {
+	return s.store.GetVolunteerStats(volunteerUserID)
 }

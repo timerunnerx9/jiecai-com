@@ -11,6 +11,7 @@ import (
 var (
 	ErrNameRequired  = errors.New("full name required")
 	ErrPhoneRequired = errors.New("phone required")
+	ErrStateRequired = errors.New("state required")
 )
 
 type Service struct {
@@ -25,6 +26,7 @@ type SignupInput struct {
 	FullName  string `json:"fullName"`
 	Phone     string `json:"phone"`
 	Email     string `json:"email"`
+	State     string `json:"state"`
 	City      string `json:"city"`
 	Languages string `json:"languages"`
 	Bio       string `json:"bio"`
@@ -33,11 +35,15 @@ type SignupInput struct {
 func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error) {
 	fullName := strings.TrimSpace(in.FullName)
 	phone := strings.TrimSpace(in.Phone)
+	state := strings.ToUpper(strings.TrimSpace(in.State))
 	if fullName == "" {
 		return nil, ErrNameRequired
 	}
 	if phone == "" {
 		return nil, ErrPhoneRequired
+	}
+	if state == "" {
+		return nil, ErrStateRequired
 	}
 
 	v := &store.Volunteer{
@@ -45,6 +51,7 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 		FullName:  fullName,
 		Phone:     phone,
 		Email:     strings.TrimSpace(in.Email),
+		State:     state,
 		City:      strings.TrimSpace(in.City),
 		Languages: strings.TrimSpace(in.Languages),
 		Bio:       strings.TrimSpace(in.Bio),

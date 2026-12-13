@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type Props = {
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 };
 
 type SpeechRecognitionLike = {
@@ -39,7 +40,11 @@ function getRecognition(): SpeechRecognitionLike | null {
   return Ctor ? new Ctor() : null;
 }
 
-export function VoiceDictation({ value, onChange }: Props) {
+export function VoiceDictation({
+  value,
+  onChange,
+  placeholder = "尽量描述时间、地点、人物、事件……",
+}: Props) {
   const [listening, setListening] = useState(false);
   const [supported, setSupported] = useState(true);
   const [error, setError] = useState("");
@@ -130,16 +135,17 @@ export function VoiceDictation({ value, onChange }: Props) {
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        rows={8}
-        placeholder="请用中文说明发生了什么、在哪里、大概什么时候……"
-        className="field min-h-48 resize-y"
+        rows={10}
+        placeholder={placeholder}
+        className="field min-h-52 resize-y text-base leading-7 sm:min-h-64"
+        required
       />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={toggle}
           disabled={!supported}
-          className={`btn-secondary ${listening ? "ring-2 ring-[var(--accent)]" : ""}`}
+          className={`btn-secondary w-full sm:w-auto ${listening ? "ring-2 ring-[var(--accent)]" : ""}`}
         >
           {listening ? "停止录音" : "语音口述"}
         </button>

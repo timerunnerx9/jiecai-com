@@ -1,20 +1,21 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import {
-  demoWeChatOpenId,
-  fetchWeChatStatus,
-  wechatLoginStartURL,
-  type WeChatStatus,
-} from "@/lib/wechat";
 
 type Mode = "login" | "register";
-type Method = "wechat" | "email" | "phone" | "google";
+type Method = "email" | "phone" | "google";
+
+const methods: { key: Method; label: string; hint: string }[] = [
+  { key: "email", label: "邮箱", hint: "Email" },
+  { key: "phone", label: "电话", hint: "Phone" },
+  { key: "google", label: "Google", hint: "快速登录" },
+];
 
 function LoginForm() {
   const router = useRouter();
@@ -22,41 +23,25 @@ function LoginForm() {
   const next = searchParams.get("next") || "/";
   const { setSession } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
-  const [method, setMethod] = useState<Method>("wechat");
+  const [method, setMethod] = useState<Method>("email");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [wechat, setWechat] = useState<WeChatStatus>({ enabled: true, mode: "demo" });
-
-  useEffect(() => {
-    fetchWeChatStatus().then(setWechat);
-  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setSubmitting(true);
     try {
-      if (method === "wechat") {
-        if (wechat.mode === "oauth") {
-          window.location.href = wechatLoginStartURL(next);
+      if (method === "google") {
+        const googleEmail = email.trim();
+        if (!googleEmail) {
+          setError("请填写 Google 邮箱");
           return;
         }
-        const nickname = name.trim() || "微信用户";
-        const res = await api.wechat({
-          name: nickname,
-          openId: demoWeChatOpenId(nickname),
-        });
-        setSession(res.token, res.user);
-        router.push(next);
-        return;
-      }
-
-      if (method === "google") {
-        const googleEmail = email.trim() || "demo.user@gmail.com";
         const res = await api.google({
           name: name.trim() || "Google 用户",
           email: googleEmail,
@@ -84,91 +69,119 @@ function LoginForm() {
       setSession(res.token, res.user);
       router.push(next);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "登录失败");
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else if (err instanceof TypeError) {
+        setError("无法连接服务器，请确认 API 已启动（:8080）");
+      } else {
+        setError("登录失败");
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="panel rise p-6 sm:p-8">
-      <div className="mb-6 flex gap-2">
-        <button
-          type="button"
-          className={`btn-secondary flex-1 ${mode === "login" ? "ring-2 ring-[var(--accent)]" : ""}`}
-          onClick={() => setMode("login")}
-        >
-          登录
-        </button>
-        <button
-          type="button"
-          className={`btn-secondary flex-1 ${mode === "register" ? "ring-2 ring-[var(--accent)]" : ""}`}
-          onClick={() => setMode("register")}
-        >
-          注册
-        </button>
-      </div>
-
-      <div className="mb-5 flex flex-wrap gap-2">
+    <div className="panel overflow-hidden">
+      <div className="grid grid-cols-2 border-b border-[var(--line)]">
         {(
           [
-            ["wechat", "微信"],
-            ["email", "邮箱"],
-            ["phone", "电话"],
-            ["google", "Google"],
+            ["login", "登录"],
+            ["register", "注册"],
           ] as const
         ).map(([key, label]) => (
           <button
             key={key}
             type="button"
-            className={`btn-ghost border border-[var(--line)] px-4 py-2 ${
-              method === key ? "bg-white text-[var(--ink)]" : ""
+            className={`py-3.5 text-center text-base font-semibold transition ${
+              mode === key
+                ? "bg-white text-[var(--accent)] shadow-[inset_0_-3px_0_var(--accent)]"
+                : "bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--navy)]"
             }`}
-            onClick={() => setMethod(key)}
+            onClick={() => setMode(key)}
           >
             {label}
           </button>
         ))}
       </div>
 
-      <form className="space-y-4" onSubmit={onSubmit}>
-        {method === "wechat" && wechat.mode === "demo" && (
-          <>
-            <label className="block space-y-2 text-sm">
-              <span>微信昵称</span>
-              <input
-                className="field"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="您的微信昵称"
-                required
-              />
-            </label>
-            <p className="text-sm leading-6 text-[var(--muted)]">
-              当前为演示登录（无需微信开放平台）。以后有 AppID 后可自动切换为正式扫码。
-            </p>
-          </>
-        )}
+      <div className="space-y-5 p-4 sm:space-y-6 sm:p-8">
+        <div>
+          <p className="mb-3 text-sm font-semibold text-[var(--navy)]">选择登录方式</p>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {methods.map((item) => {
+              const active = method === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setMethod(item.key)}
+                  className={`rounded-xl border-2 px-1.5 py-3 text-center transition sm:px-2 sm:py-4 ${
+                    active
+                      ? "border-[var(--accent)] bg-[rgba(242,101,34,0.08)] text-[var(--accent-deep)] shadow-[0_0_0_4px_rgba(242,101,34,0.12)]"
+                      : "border-[var(--line)] bg-white text-[var(--navy)] hover:border-[rgba(242,101,34,0.35)]"
+                  }`}
+                >
+                  <span className="block text-sm font-bold sm:text-lg">{item.label}</span>
+                  <span
+                    className={`mt-1 block text-[10px] sm:text-xs ${
+                      active ? "text-[var(--accent-deep)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {item.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-        {method === "wechat" && wechat.mode === "oauth" && (
-          <p className="text-sm leading-6 text-[var(--muted)]">
-            将跳转微信开放平台扫码登录。
-          </p>
-        )}
-
-        {method === "google" && (
-          <>
-            <label className="block space-y-2 text-sm">
+        <form className="space-y-4" onSubmit={onSubmit}>
+          {(mode === "register" || method === "google") && (
+            <label className="block space-y-2 text-sm font-medium text-[var(--navy)]">
               <span>姓名</span>
               <input
                 className="field"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="怎么称呼您"
+                autoComplete="name"
               />
             </label>
-            <label className="block space-y-2 text-sm">
-              <span>Google 邮箱（演示）</span>
+          )}
+
+          {method === "email" && (
+            <label className="block space-y-2 text-sm font-medium text-[var(--navy)]">
+              <span>邮箱</span>
+              <input
+                className="field"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@email.com"
+                autoComplete="email"
+              />
+            </label>
+          )}
+
+          {method === "phone" && (
+            <label className="block space-y-2 text-sm font-medium text-[var(--navy)]">
+              <span>电话</span>
+              <input
+                className="field"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+1 555 000 0000"
+                autoComplete="tel"
+              />
+            </label>
+          )}
+
+          {method === "google" && (
+            <label className="block space-y-2 text-sm font-medium text-[var(--navy)]">
+              <span>Google 邮箱</span>
               <input
                 className="field"
                 type="email"
@@ -176,99 +189,74 @@ function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@gmail.com"
+                autoComplete="email"
+              />
+              <span className="font-normal text-[var(--muted)]">
+                演示登录：填写 Google 邮箱即可继续
+              </span>
+            </label>
+          )}
+
+          {method !== "google" && (
+            <label className="block space-y-2 text-sm font-medium text-[var(--navy)]">
+              <span>密码</span>
+              <input
+                className="field"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="至少 6 位"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
               />
             </label>
-          </>
-        )}
+          )}
 
-        {mode === "register" && method !== "wechat" && method !== "google" && (
-          <label className="block space-y-2 text-sm">
-            <span>姓名</span>
-            <input
-              className="field"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="怎么称呼您"
-            />
-          </label>
-        )}
+          {error && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--danger)]">
+              {error}
+            </p>
+          )}
 
-        {method === "email" && (
-          <label className="block space-y-2 text-sm">
-            <span>邮箱</span>
-            <input
-              className="field"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@email.com"
-            />
-          </label>
-        )}
+          <button type="submit" className="btn-primary w-full py-3 text-base" disabled={submitting}>
+            {submitting
+              ? "请稍候…"
+              : method === "google"
+                ? "使用 Google 继续"
+                : mode === "login"
+                  ? "登录进入"
+                  : "创建账号"}
+          </button>
+        </form>
 
-        {method === "phone" && (
-          <label className="block space-y-2 text-sm">
-            <span>电话</span>
-            <input
-              className="field"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+1 555 000 0000"
-            />
-          </label>
-        )}
-
-        {method !== "google" && method !== "wechat" && (
-          <label className="block space-y-2 text-sm">
-            <span>密码</span>
-            <input
-              className="field"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="至少 6 位"
-            />
-          </label>
-        )}
-
-        {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
-
-        <button type="submit" className="btn-primary w-full" disabled={submitting}>
-          {method === "wechat"
-            ? wechat.mode === "oauth"
-              ? "微信扫码登录"
-              : "微信登录"
-            : method === "google"
-              ? "使用 Google 继续"
-              : mode === "login"
-                ? "登录进入"
-                : "创建账号"}
-        </button>
-      </form>
+        <p className="text-center text-sm text-[var(--muted)]">
+          志愿者测试账号：volunteer@jiecai.test / password123
+        </p>
+      </div>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <main>
+    <main className="flex min-h-screen flex-col">
       <SiteHeader />
-      <section className="shell max-w-lg space-y-6 pb-20 pt-4">
+      <section className="shell flex w-full max-w-xl flex-1 flex-col justify-center gap-5 py-6 sm:gap-6 sm:py-10">
         <div className="rise space-y-2">
-          <Link href="/" className="text-sm text-[var(--muted)]">
-            ← 返回
+          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
+            ← 返回首页
           </Link>
-          <h1 className="brand text-4xl">登录后继续</h1>
-          <p className="text-[var(--muted)]">支持微信、邮箱、电话或 Google</p>
+          <h1 className="brand text-3xl sm:text-4xl">登录后继续</h1>
+          <p className="text-sm text-[var(--muted)] sm:text-base">请选择：邮箱 · 电话 · Google</p>
         </div>
-        <Suspense fallback={<p className="text-[var(--muted)]">加载中…</p>}>
-          <LoginForm />
-        </Suspense>
+        <div className="rise rise-delay">
+          <Suspense fallback={<p className="text-[var(--muted)]">加载中…</p>}>
+            <LoginForm />
+          </Suspense>
+        </div>
       </section>
+      <SiteFooter />
     </main>
   );
 }

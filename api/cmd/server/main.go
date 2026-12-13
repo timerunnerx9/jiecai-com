@@ -3,14 +3,18 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/google/uuid"
 
 	"jiecai.com/api/internal/auth"
 	"jiecai.com/api/internal/help"
@@ -27,16 +31,12 @@ type server struct {
 }
 
 func main() {
-	dbPath := os.Getenv("JIECAI_DB")
-	if dbPath == "" {
-		dbPath = filepath.Join(".", "jiecai.db")
-	}
-
-	st, err := store.Open(dbPath)
+	st, err := store.OpenFromEnv(filepath.Join(".", "jiecai.db"))
 	if err != nil {
 		log.Fatalf("open db: %v", err)
 	}
 	defer st.Close()
+	log.Printf("db driver=%s", st.Driver())
 
 	wechatCfg := auth.LoadWeChatConfig()
 	s := &server{
@@ -78,6 +78,8 @@ func main() {
 		api.Get("/auth/wechat/callback", s.handleWeChatCallback)
 		api.Post("/auth/wechat", s.handleWeChatDemo)
 		api.Post("/help-requests", s.handleCreateHelp)
+		api.Get("/feature-requests", s.handleListFeatureRequests)
+		api.Post("/feature-requests", s.handleCreateFeatureRequest)
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(s.requireAuth)
@@ -90,6 +92,9 @@ func main() {
 				vol.Get("/help-requests", s.handleListHelp)
 				vol.Get("/help-requests/{id}", s.handleGetHelp)
 				vol.Patch("/help-requests/{id}", s.handleUpdateHelp)
+				vol.Post("/help-requests/{id}/notes", s.handleAddNote)
+				vol.Post("/help-requests/{id}/join", s.handleJoinHelp)
+				vol.Get("/volunteer/stats", s.handleVolunteerStats)
 			})
 		})
 	})
@@ -98,7 +103,7 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	log.Printf("jiecai api listening on %s (db=%s)", addr, dbPath)
+	log.Printf("jiecai api listening on %s (driver=%s)", addr, st.Driver())
 	if err := http.ListenAndServe(addr, r); err != nil {
 		log.Fatal(err)
 	}
@@ -277,17 +282,33 @@ func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleListHelp(w http.ResponseWriter, r *http.Request) {
-	items, err := s.help.List()
+	q := r.URL.Query()
+	page := 1
+	pageSize := 10
+	if v := q.Get("page"); v != "" {
+		fmt.Sscanf(v, "%d", &page)
+	}
+	if v := q.Get("pageSize"); v != "" {
+		fmt.Sscanf(v, "%d", &pageSize)
+	}
+	res, err := s.help.List(store.HelpListFilter{
+		Query:    q.Get("q"),
+		Status:   q.Get("status"),
+		State:    q.Get("state"),
+		Sort:     q.Get("sort"),
+		Page:     page,
+		PageSize: pageSize,
+	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "加载失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *server) handleGetHelp(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	item, err := s.help.Get(id)
+	item, err := s.help.GetDetail(id)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "未找到请求")
 		return
@@ -297,12 +318,13 @@ func (s *server) handleGetHelp(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	u := auth.UserFromContext(r.Context())
 	var in help.UpdateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
 		return
 	}
-	item, err := s.help.Update(id, in)
+	item, err := s.help.UpdateStatus(id, in)
 	if err != nil {
 		if errors.Is(err, help.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "无效状态")
@@ -315,7 +337,70 @@ func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
+	if detail, joinErr := s.help.Join(id, u.ID, s.volunteerDisplayName(u)); joinErr == nil {
+		writeJSON(w, http.StatusOK, detail)
+		return
+	}
 	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *server) handleAddNote(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	u := auth.UserFromContext(r.Context())
+	var in help.NoteInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	item, err := s.help.AddNote(id, u.ID, s.volunteerDisplayName(u), in)
+	if err != nil {
+		if errors.Is(err, help.ErrNoteRequired) {
+			writeError(w, http.StatusBadRequest, "请填写备注")
+			return
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "未找到请求")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "添加备注失败")
+		return
+	}
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *server) handleJoinHelp(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	u := auth.UserFromContext(r.Context())
+	item, err := s.help.Join(id, u.ID, s.volunteerDisplayName(u))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "未找到请求")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "加入失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *server) handleVolunteerStats(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	stats, err := s.help.Stats(u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "统计加载失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
+}
+
+func (s *server) volunteerDisplayName(u *store.User) string {
+	if v, err := s.volunteer.Get(u.ID); err == nil && strings.TrimSpace(v.FullName) != "" {
+		return v.FullName
+	}
+	if strings.TrimSpace(u.Name) != "" {
+		return u.Name
+	}
+	return "志愿者"
 }
 
 func (s *server) handleVolunteerSignup(w http.ResponseWriter, r *http.Request) {
@@ -332,6 +417,8 @@ func (s *server) handleVolunteerSignup(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "请填写姓名")
 		case errors.Is(err, volunteer.ErrPhoneRequired):
 			writeError(w, http.StatusBadRequest, "请填写电话")
+		case errors.Is(err, volunteer.ErrStateRequired):
+			writeError(w, http.StatusBadRequest, "请选择所在州")
 		default:
 			writeError(w, http.StatusInternalServerError, "注册失败")
 		}
@@ -348,6 +435,53 @@ func (s *server) handleVolunteerMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *server) handleListFeatureRequests(w http.ResponseWriter, _ *http.Request) {
+	items, err := s.store.ListFeatureRequests()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "加载失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *server) handleCreateFeatureRequest(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Body       string `json:"body"`
+		AuthorName string `json:"authorName"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	body := strings.TrimSpace(in.Body)
+	if body == "" {
+		writeError(w, http.StatusBadRequest, "请写下你想要的功能")
+		return
+	}
+	if len([]rune(body)) > 500 {
+		writeError(w, http.StatusBadRequest, "内容太长，请控制在 500 字以内")
+		return
+	}
+	name := strings.TrimSpace(in.AuthorName)
+	if name == "" {
+		name = "匿名"
+	}
+	if u, err := s.auth.UserFromRequest(r); err == nil && u != nil && strings.TrimSpace(u.Name) != "" {
+		name = u.Name
+	}
+	item := &store.FeatureRequest{
+		ID:         uuid.NewString(),
+		Body:       body,
+		AuthorName: name,
+		CreatedAt:  time.Now().UTC(),
+	}
+	if err := s.store.CreateFeatureRequest(item); err != nil {
+		writeError(w, http.StatusInternalServerError, "提交失败")
+		return
+	}
+	writeJSON(w, http.StatusCreated, item)
 }
 
 func mapAuthError(w http.ResponseWriter, err error) {

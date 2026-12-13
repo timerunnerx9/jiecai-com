@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { US_STATES } from "@/lib/us-states";
 
 export default function VolunteerPage() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function VolunteerPage() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [languages, setLanguages] = useState("中文, English");
   const [bio, setBio] = useState("");
@@ -41,12 +43,17 @@ export default function VolunteerPage() {
     e.preventDefault();
     if (!token) return;
     setError("");
+    if (!state) {
+      setError("请选择可协助的州 / 地区");
+      return;
+    }
     setSubmitting(true);
     try {
       await api.volunteerSignup(token, {
         fullName: fullName.trim(),
         phone: phone.trim(),
         email: email.trim() || undefined,
+        state,
         city: city.trim() || undefined,
         languages: languages.trim() || undefined,
         bio: bio.trim() || undefined,
@@ -72,18 +79,18 @@ export default function VolunteerPage() {
   return (
     <main>
       <SiteHeader />
-      <section className="shell max-w-2xl space-y-6 pb-20 pt-4">
+      <section className="shell max-w-2xl space-y-5 pb-10 pt-3 sm:space-y-6 sm:pb-20 sm:pt-4">
         <div className="rise space-y-2">
-          <Link href="/" className="text-sm text-[var(--muted)]">
+          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
             ← 返回
           </Link>
-          <h1 className="brand text-4xl">志愿者注册</h1>
-          <p className="text-[var(--muted)]">
-            完成后即可查看求助列表，回电核实并协助报警。
+          <h1 className="brand text-3xl sm:text-4xl">志愿者注册</h1>
+          <p className="text-sm text-[var(--muted)] sm:text-base">
+            请选择你主要协助的州，方便按地区匹配求助。完成后即可进入互助工作台。
           </p>
         </div>
 
-        <form className="panel rise rise-delay space-y-4 p-6 sm:p-8" onSubmit={onSubmit}>
+        <form className="panel rise rise-delay space-y-4 p-4 sm:p-6 md:p-8" onSubmit={onSubmit}>
           <label className="block space-y-2 text-sm">
             <span>姓名 *</span>
             <input
@@ -98,6 +105,7 @@ export default function VolunteerPage() {
             <input
               className="field"
               required
+              inputMode="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
@@ -111,15 +119,33 @@ export default function VolunteerPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="block space-y-2 text-sm">
-            <span>所在城市</span>
-            <input
-              className="field"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="例如 Los Angeles"
-            />
-          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-2 text-sm">
+              <span>协助地区（州）*</span>
+              <select
+                className="field"
+                required
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+              >
+                <option value="">请选择州</option>
+                {US_STATES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.zh} · {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-2 text-sm">
+              <span>城市（可选）</span>
+              <input
+                className="field"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="例如 Los Angeles"
+              />
+            </label>
+          </div>
           <label className="block space-y-2 text-sm">
             <span>语言能力</span>
             <input
@@ -140,7 +166,7 @@ export default function VolunteerPage() {
 
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
 
-          <button type="submit" className="btn-primary" disabled={submitting}>
+          <button type="submit" className="btn-primary w-full sm:w-auto" disabled={submitting}>
             {submitting ? "提交中…" : "成为志愿者"}
           </button>
         </form>

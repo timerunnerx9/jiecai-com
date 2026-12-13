@@ -7,17 +7,51 @@ export type User = {
   isVolunteer: boolean;
 };
 
+export type RequestNote = {
+  id: string;
+  helpRequestId: string;
+  volunteerUserId: string;
+  volunteerName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type Participant = {
+  userId: string;
+  fullName: string;
+  joinedAt: string;
+};
+
 export type HelpRequest = {
   id: string;
+  shortId?: string;
   userId?: string;
   story: string;
   phone: string;
   email?: string;
   contactName?: string;
   status: "new" | "contacted" | "in_progress" | "resolved" | string;
-  notes?: string;
+  state?: string;
+  city?: string;
+  notes?: string | RequestNote[];
   createdAt: string;
   updatedAt: string;
+  daysOpen?: number;
+  participants?: Participant[];
+};
+
+export type HelpListResult = {
+  items: HelpRequest[];
+  total: number;
+  page: number;
+  pages: number;
+};
+
+export type VolunteerStats = {
+  joinedCount: number;
+  activeCount: number;
+  resolvedCount: number;
+  notesCount: number;
 };
 
 export type Volunteer = {
@@ -25,9 +59,17 @@ export type Volunteer = {
   fullName: string;
   phone: string;
   email?: string;
+  state?: string;
   city?: string;
   languages?: string;
   bio?: string;
+  createdAt: string;
+};
+
+export type FeatureRequest = {
+  id: string;
+  body: string;
+  authorName?: string;
   createdAt: string;
 };
 

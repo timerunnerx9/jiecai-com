@@ -1,37 +1,183 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { BrandMark } from "@/components/BrandMark";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 
 export function SiteHeader() {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { t, locale, availableLocales, setLocale } = useI18n();
+  const [open, setOpen] = useState(false);
+
+  const nav = [
+    { href: "/", label: t("navHome") },
+    { href: "/about", label: t("navAbout") },
+    { href: "/login?next=/volunteer", label: t("navVolunteer") },
+    { href: "/faq", label: t("navFaq") },
+    { href: "/privacy", label: t("navPrivacy") },
+  ];
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  function LanguageSelect({ className = "" }: { className?: string }) {
+    return (
+      <label
+        className={`inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm text-[var(--navy)] ${className}`}
+      >
+        <span className="text-[var(--muted)]">{t("language")}</span>
+        <select
+          className="bg-transparent font-semibold outline-none"
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as "zh" | "en")}
+          aria-label={t("language")}
+        >
+          {availableLocales.map((item) => (
+            <option key={item.code} value={item.code} disabled={!item.enabled}>
+              {item.label}
+              {!item.enabled ? ` (${t("comingSoon")})` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
 
   return (
-    <header className="shell flex items-center justify-between py-6">
-      <Link href="/" className="brand text-2xl tracking-wide">
-        Jiecai <span className="text-[var(--accent)]">杰财</span>
-      </Link>
-      <div className="flex items-center gap-3 text-sm text-[var(--muted)]">
-        {user ? (
-          <>
-            <span>{user.name}</span>
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
+      <div className="shell flex items-center justify-between gap-3 py-3 sm:py-4">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+          <span className="min-w-0">
+            <span className="brand block truncate text-base leading-tight sm:text-lg">
+              {t("brandLatin")} {t("brand")}
+            </span>
+            <span className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">
+              {t("partnerTagline")}
+            </span>
+          </span>
+        </Link>
+
+        <nav className="hidden items-center gap-5 lg:flex">
+          {nav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="nav-link"
+              data-active={pathname === item.href ? "true" : "false"}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hidden items-center gap-2 lg:flex">
+          <LanguageSelect />
+          <Link
+            href="/memorial"
+            className="rounded-lg border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--navy)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            {t("memorial")}
+          </Link>
+          <a href="mailto:hello@jiecai.com" className="btn-primary text-sm">
+            {t("contact")}
+          </a>
+          {user && (
             <button
               type="button"
-              className="btn-ghost px-3 py-2"
+              className="btn-ghost px-2 py-1 text-sm"
               onClick={() => {
                 logout();
                 router.push("/");
               }}
             >
-              退出
+              {t("logout")}
             </button>
-          </>
-        ) : (
-          <span>纪念梁杰财 · Jacky Liang</span>
-        )}
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] lg:hidden"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          aria-label={open ? "关闭菜单" : "打开菜单"}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="sr-only">{open ? "关闭菜单" : "打开菜单"}</span>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            {open ? (
+              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+            ) : (
+              <>
+                <path d="M4 7h16" strokeLinecap="round" />
+                <path d="M4 12h16" strokeLinecap="round" />
+                <path d="M4 17h16" strokeLinecap="round" />
+              </>
+            )}
+          </svg>
+        </button>
       </div>
+
+      {open && (
+        <div
+          id="mobile-nav"
+          className="border-t border-[var(--line)] bg-white lg:hidden"
+        >
+          <nav className="shell flex flex-col gap-1 py-3">
+            {nav.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+                data-active={pathname === item.href ? "true" : "false"}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link
+              href="/memorial"
+              className="rounded-lg px-3 py-3 text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+            >
+              {t("memorial")}
+            </Link>
+            <div className="mt-2 flex flex-col gap-3 border-t border-[var(--line)] px-3 pt-4">
+              <LanguageSelect className="w-full justify-between" />
+              <a href="mailto:hello@jiecai.com" className="btn-primary w-full">
+                {t("contact")}
+              </a>
+              {user && (
+                <button
+                  type="button"
+                  className="btn-secondary w-full"
+                  onClick={() => {
+                    logout();
+                    setOpen(false);
+                    router.push("/");
+                  }}
+                >
+                  {t("logout")}
+                </button>
+              )}
+            </div>
+          </nav>
+        </div>
+      )}
     </header>
   );
 }
