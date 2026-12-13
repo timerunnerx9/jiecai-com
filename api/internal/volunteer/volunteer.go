@@ -1,0 +1,64 @@
+package volunteer
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	"jiecai.com/api/internal/store"
+)
+
+var (
+	ErrNameRequired  = errors.New("full name required")
+	ErrPhoneRequired = errors.New("phone required")
+)
+
+type Service struct {
+	store *store.Store
+}
+
+func NewService(s *store.Store) *Service {
+	return &Service{store: s}
+}
+
+type SignupInput struct {
+	FullName  string `json:"fullName"`
+	Phone     string `json:"phone"`
+	Email     string `json:"email"`
+	City      string `json:"city"`
+	Languages string `json:"languages"`
+	Bio       string `json:"bio"`
+}
+
+func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error) {
+	fullName := strings.TrimSpace(in.FullName)
+	phone := strings.TrimSpace(in.Phone)
+	if fullName == "" {
+		return nil, ErrNameRequired
+	}
+	if phone == "" {
+		return nil, ErrPhoneRequired
+	}
+
+	v := &store.Volunteer{
+		UserID:    userID,
+		FullName:  fullName,
+		Phone:     phone,
+		Email:     strings.TrimSpace(in.Email),
+		City:      strings.TrimSpace(in.City),
+		Languages: strings.TrimSpace(in.Languages),
+		Bio:       strings.TrimSpace(in.Bio),
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := s.store.UpsertVolunteer(v); err != nil {
+		return nil, err
+	}
+	if err := s.store.SetVolunteer(userID, true); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func (s *Service) Get(userID string) (*store.Volunteer, error) {
+	return s.store.GetVolunteer(userID)
+}

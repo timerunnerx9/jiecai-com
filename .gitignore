@@ -1,0 +1,23 @@
+# dependencies
+web/node_modules/
+web/.next/
+web/out/
+
+# local env / secrets
+.env
+.env.*
+!.env.example
+api/.env
+api/.env.*
+!**/.env.example
+
+# databases / binaries
+api/jiecai.db
+api/jiecai.db-*
+*.exe
+
+# OS / IDE
+.DS_Store
+*.log
+.vscode/
+.idea/
