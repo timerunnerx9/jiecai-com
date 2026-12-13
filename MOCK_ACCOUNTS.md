@@ -6,6 +6,7 @@ Seeded by `cd api && go run ./cmd/seed`.
 |------|-------|----------|--------|
 | Volunteer | `volunteer@jiecai.test` | `password123` | Already a volunteer (CA / San Jose). Login → 互助工作台 |
 | User | `user@jiecai.test` | `password123` | Regular account (not a volunteer) |
+| Test | `test@jiecai.com` | `password123` | Regular account (not a volunteer). Same public demo password as the rows above |
 
 ## How to use
 

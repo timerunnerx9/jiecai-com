@@ -80,6 +80,23 @@ func main() {
 		fmt.Println("user already exists: user@jiecai.test")
 	}
 
+	if _, err := st.GetUserByEmail("test@jiecai.com"); err != nil {
+		if err := st.CreateUser(&store.User{
+			ID:           uuid.NewString(),
+			Name:         "测试账号",
+			Email:        "test@jiecai.com",
+			Phone:        "+15554004004",
+			AuthProvider: "password",
+			PasswordHash: string(hash),
+			CreatedAt:    now,
+		}); err != nil {
+			log.Fatalf("create test user: %v", err)
+		}
+		fmt.Println("created test@jiecai.com / password123")
+	} else {
+		fmt.Println("user already exists: test@jiecai.com")
+	}
+
 	samples := []store.HelpRequest{
 		{
 			Story:       "时间：昨天晚上约 9:20\n地点：纽约地铁 D 线 Fort Hamilton Parkway 站附近\n人物：我本人，对方约 2–3 人\n事件：下班回家途中发生冲突，头部受伤，已就医\n诉求：希望志愿者回电，协助整理英文报案说明并指导下一步",
@@ -137,6 +154,7 @@ func main() {
 	fmt.Println("Mock accounts")
 	fmt.Println("  volunteer: volunteer@jiecai.test / password123")
 	fmt.Println("  user:      user@jiecai.test / password123")
+	fmt.Println("  test:      test@jiecai.com / password123")
 	fmt.Println("Open http://localhost:3000")
 	fmt.Println("  我需要帮助 → 直接填表（无需登录）")
 	fmt.Println("  我是志愿者 → 用 volunteer 账号登录 → 互助工作台看 mock 请求")
