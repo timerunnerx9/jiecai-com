@@ -119,11 +119,22 @@ CREATE TABLE IF NOT EXISTS help_requests (
   email TEXT NOT NULL DEFAULT '',
   contact_name TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'new',
+  stage TEXT NOT NULL DEFAULT 'received',
   state TEXT NOT NULL DEFAULT '',
   city TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS help_request_stage_events (
+  id TEXT PRIMARY KEY,
+  help_request_id TEXT NOT NULL REFERENCES help_requests(id),
+  from_stage TEXT NOT NULL DEFAULT '',
+  to_stage TEXT NOT NULL,
+  changed_by_user_id TEXT NOT NULL DEFAULT '',
+  changed_by_name TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS request_notes (
@@ -169,7 +180,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_help_requests_short ON help_requests(short
 CREATE INDEX IF NOT EXISTS idx_request_notes_req ON request_notes(help_request_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_request_participants_user ON request_participants(volunteer_user_id);
 CREATE INDEX IF NOT EXISTS idx_feature_requests_created ON feature_requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_help_request_stage_events_req ON help_request_stage_events(help_request_id, created_at ASC);
 `); err != nil {
+		return err
+	}
+	if err := s.backfillSQLiteStages(); err != nil {
 		return err
 	}
 	return s.BackfillShortIDs()
@@ -190,6 +205,7 @@ func (s *Store) ensureSQLiteColumns() error {
 		{"help_requests", "short_id", `ALTER TABLE help_requests ADD COLUMN short_id TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`, ""},
 		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "stage", `ALTER TABLE help_requests ADD COLUMN stage TEXT NOT NULL DEFAULT 'received'`, ""},
 		{"users", "wechat_openid", `ALTER TABLE users ADD COLUMN wechat_openid TEXT NOT NULL DEFAULT ''`, ""},
 		{"users", "locale", `ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'`, ""},
 		{"users", "updated_at", `ALTER TABLE users ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`, ""},
@@ -212,4 +228,60 @@ func (s *Store) ensureSQLiteColumns() error {
 		}
 	}
 	return nil
+}
+
+func (s *Store) backfillSQLiteStages() error {
+	// One-time: requests with no stage history get stage derived from legacy status.
+	rows, err := s.db.Query(`
+SELECT id, status, created_at FROM help_requests h
+WHERE NOT EXISTS (
+  SELECT 1 FROM help_request_stage_events e WHERE e.help_request_id = h.id
+)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type pending struct {
+		id, status, created string
+	}
+	var list []pending
+	for rows.Next() {
+		var p pending
+		if err := rows.Scan(&p.id, &p.status, &p.created); err != nil {
+			return err
+		}
+		list = append(list, p)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, p := range list {
+		stage := stageFromLegacyStatus(p.status)
+		if _, err := s.db.Exec(`UPDATE help_requests SET stage = ? WHERE id = ?`, stage, p.id); err != nil {
+			return err
+		}
+		eventID := fmt.Sprintf("stage-init-%s", p.id)
+		if _, err := s.db.Exec(
+			`INSERT OR IGNORE INTO help_request_stage_events
+			 (id, help_request_id, from_stage, to_stage, changed_by_user_id, changed_by_name, created_at)
+			 VALUES (?, ?, '', ?, '', '', ?)`,
+			eventID, p.id, stage, p.created,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func stageFromLegacyStatus(status string) string {
+	switch strings.TrimSpace(status) {
+	case "contacted":
+		return "callback_confirm"
+	case "in_progress":
+		return "gathering_info"
+	case "resolved", "closed":
+		return "follow_up"
+	default:
+		return "received"
+	}
 }

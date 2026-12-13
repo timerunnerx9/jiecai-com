@@ -59,12 +59,24 @@ type HelpRequest struct {
 	Email       string    `json:"email,omitempty"`
 	ContactName string    `json:"contactName,omitempty"`
 	Status      string    `json:"status"`
+	Stage       string    `json:"stage"`
 	State       string    `json:"state,omitempty"`
 	City        string    `json:"city,omitempty"`
 	Notes       string    `json:"notes,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	DaysOpen    int       `json:"daysOpen"`
+}
+
+// StageEvent records a help-request stage change (who/when).
+type StageEvent struct {
+	ID              string    `json:"id"`
+	HelpRequestID   string    `json:"helpRequestId"`
+	FromStage       string    `json:"fromStage"`
+	ToStage         string    `json:"toStage"`
+	ChangedByUserID string    `json:"changedByUserId,omitempty"`
+	ChangedByName   string    `json:"changedByName,omitempty"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 
 type Store struct {
@@ -457,10 +469,13 @@ func (s *Store) CreateHelpRequest(r *HelpRequest) error {
 	var lastErr error
 	for n := shortIDMinHex; n <= shortIDMaxHex; n++ {
 		r.ShortID = shortIDFromUUID(r.ID, n)
+		if strings.TrimSpace(r.Stage) == "" {
+			r.Stage = "received"
+		}
 		_, err := s.db.Exec(s.rebind(
-			`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, state, city, notes, created_at, updated_at, short_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-			r.ID, userID, r.Story, r.Phone, r.Email, r.ContactName, r.Status, r.State, r.City, r.Notes,
+			`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, stage, state, city, notes, created_at, updated_at, short_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			r.ID, userID, r.Story, r.Phone, r.Email, r.ContactName, r.Status, r.Stage, r.State, r.City, r.Notes,
 			s.timeArg(r.CreatedAt), s.timeArg(r.UpdatedAt), r.ShortID,
 		)
 		if err == nil {
@@ -484,13 +499,13 @@ func (s *Store) ListHelpRequests() ([]HelpRequest, error) {
 
 func (s *Store) GetHelpRequest(id string) (*HelpRequest, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, COALESCE(user_id::text, ''), story, phone, email, contact_name, status, notes, created_at, updated_at, short_id, state, city
+		`SELECT id, COALESCE(user_id::text, ''), story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
 		 FROM help_requests WHERE id::text = ? OR short_id = ?`),
 		id, id,
 	)
 	if s.driver == driverSQLite {
 		row = s.db.QueryRow(
-			`SELECT id, user_id, story, phone, email, contact_name, status, notes, created_at, updated_at, short_id, state, city
+			`SELECT id, user_id, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
 			 FROM help_requests WHERE id = ? OR short_id = ?`,
 			id, id,
 		)
@@ -502,6 +517,24 @@ func (s *Store) UpdateHelpRequestStatus(id, status string) error {
 	res, err := s.db.Exec(s.rebind(
 		`UPDATE help_requests SET status = ?, updated_at = ? WHERE id = ?`),
 		status, s.timeArg(time.Now().UTC()), id,
+	)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) UpdateHelpRequestStage(id, stage string) error {
+	res, err := s.db.Exec(s.rebind(
+		`UPDATE help_requests SET stage = ?, updated_at = ? WHERE id = ?`),
+		stage, s.timeArg(time.Now().UTC()), id,
 	)
 	if err != nil {
 		return err

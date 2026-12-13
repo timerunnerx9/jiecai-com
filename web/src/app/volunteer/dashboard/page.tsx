@@ -3,20 +3,23 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { HelpStageStepper, adjacentStage } from "@/components/HelpStageStepper";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import type { HelpRequest, RequestNote, Volunteer, VolunteerStats } from "@/lib/types";
 import { stateLabel, US_STATES } from "@/lib/us-states";
 import { formatVolunteerLanguages } from "@/lib/volunteer-languages";
-import { useI18n } from "@/lib/i18n";
 
 const statusLabel: Record<string, string> = {
   new: "新求助",
   contacted: "已联系",
   in_progress: "协助中",
   resolved: "已完成",
+  closed: "已结案",
+  cancelled: "已取消",
 };
 
 function asNotes(notes: HelpRequest["notes"]): RequestNote[] {
@@ -137,6 +140,21 @@ export default function VolunteerWorkspacePage() {
     }
   }
 
+  async function updateStage(nextStage: string) {
+    if (!token || !selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await api.updateHelpStage(token, selected.id, { stage: nextStage });
+      setSelected(updated);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "更新进度失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function joinCase() {
     if (!token || !selected) return;
     setBusy(true);
@@ -214,6 +232,11 @@ export default function VolunteerWorkspacePage() {
   }
 
   const notes = asNotes(selected?.notes);
+  const isAssignee =
+    !!user && !!selected?.participants?.some((p) => p.userId === user.id);
+  const currentStage = selected?.stage || "received";
+  const prevStage = adjacentStage(currentStage, -1);
+  const nextStage = adjacentStage(currentStage, 1);
 
   return (
     <main className="flex min-h-screen flex-col">
@@ -425,6 +448,38 @@ export default function VolunteerWorkspacePage() {
                   </div>
                 </div>
 
+                <HelpStageStepper
+                  stage={selected.stage}
+                  status={selected.status}
+                  stageEvents={selected.stageEvents}
+                  createdAt={selected.createdAt}
+                />
+
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+                  {isAssignee ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary w-full sm:w-auto"
+                        disabled={busy || !prevStage}
+                        onClick={() => prevStage && updateStage(prevStage)}
+                      >
+                        {t("stageStepBack")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary w-full sm:w-auto"
+                        disabled={busy || !nextStage}
+                        onClick={() => nextStage && updateStage(nextStage)}
+                      >
+                        {t("stageAdvance")}
+                      </button>
+                    </>
+                  ) : (
+                    <p className="text-sm text-[var(--muted)]">{t("stageJoinToUpdate")}</p>
+                  )}
+                </div>
+
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-medium">协作志愿者</p>
@@ -480,6 +535,12 @@ export default function VolunteerWorkspacePage() {
                   </button>
                   <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("in_progress")}>
                     协助中
+                  </button>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("closed")}>
+                    标记结案
+                  </button>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("cancelled")}>
+                    标记取消
                   </button>
                   <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("resolved")}>
                     标记完成

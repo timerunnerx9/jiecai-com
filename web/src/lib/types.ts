@@ -29,6 +29,24 @@ export type Participant = {
   joinedAt: string;
 };
 
+export type HelpStage =
+  | "received"
+  | "callback_confirm"
+  | "gathering_info"
+  | "filed_police"
+  | "under_investigation"
+  | "follow_up";
+
+export type StageEvent = {
+  id: string;
+  helpRequestId: string;
+  fromStage: string;
+  toStage: string;
+  changedByUserId?: string;
+  changedByName?: string;
+  createdAt: string;
+};
+
 export type HelpRequest = {
   id: string;
   shortId?: string;
@@ -37,7 +55,8 @@ export type HelpRequest = {
   phone: string;
   email?: string;
   contactName?: string;
-  status: "new" | "contacted" | "in_progress" | "resolved" | string;
+  status: "new" | "contacted" | "in_progress" | "resolved" | "closed" | "cancelled" | string;
+  stage?: HelpStage | string;
   state?: string;
   city?: string;
   notes?: string | RequestNote[];
@@ -45,7 +64,19 @@ export type HelpRequest = {
   updatedAt: string;
   daysOpen?: number;
   participants?: Participant[];
+  stageEvents?: StageEvent[];
 };
+
+export const HELP_STAGE_ORDER: HelpStage[] = [
+  "received",
+  "callback_confirm",
+  "gathering_info",
+  "filed_police",
+  "under_investigation",
+  "follow_up",
+];
+
+export const TERMINAL_STATUSES = new Set(["resolved", "closed", "cancelled"]);
 
 export type HelpListResult = {
   items: HelpRequest[];

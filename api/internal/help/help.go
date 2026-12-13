@@ -12,10 +12,13 @@ import (
 )
 
 var (
-	ErrStoryRequired = errors.New("story required")
-	ErrPhoneRequired = errors.New("phone required")
-	ErrInvalidStatus = errors.New("invalid status")
-	ErrNoteRequired  = errors.New("note required")
+	ErrStoryRequired   = errors.New("story required")
+	ErrPhoneRequired   = errors.New("phone required")
+	ErrInvalidStatus   = errors.New("invalid status")
+	ErrInvalidStage    = errors.New("invalid stage")
+	ErrNoteRequired    = errors.New("note required")
+	ErrNotAssignee     = errors.New("not an assignee")
+	ErrNotVolunteer    = errors.New("not a volunteer")
 )
 
 var allowedStatuses = map[string]bool{
@@ -23,6 +26,8 @@ var allowedStatuses = map[string]bool{
 	"contacted":   true,
 	"in_progress": true,
 	"resolved":    true,
+	"closed":      true,
+	"cancelled":   true,
 }
 
 type Service struct {
@@ -44,8 +49,15 @@ type CreateInput struct {
 
 type Detail struct {
 	store.HelpRequest
-	Notes        []store.RequestNote  `json:"notes"`
-	Participants []store.Participant  `json:"participants"`
+	Notes        []store.RequestNote `json:"notes"`
+	Participants []store.Participant `json:"participants"`
+	StageEvents  []store.StageEvent  `json:"stageEvents"`
+}
+
+// ListItem is a help request with stage history for stepper timestamps.
+type ListItem struct {
+	store.HelpRequest
+	StageEvents []store.StageEvent `json:"stageEvents"`
 }
 
 func daysOpen(created time.Time) int {
@@ -106,12 +118,20 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 		State:       state,
 		City:        city,
 		Status:      "new",
+		Stage:       "received",
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
 	if err := s.store.CreateHelpRequest(r); err != nil {
 		return nil, err
 	}
+	_ = s.store.CreateStageEvent(&store.StageEvent{
+		ID:            uuid.NewString(),
+		HelpRequestID: r.ID,
+		FromStage:     "",
+		ToStage:       "received",
+		CreatedAt:     now,
+	})
 	return withDays(r), nil
 }
 
@@ -126,18 +146,52 @@ func (s *Service) List(f store.HelpListFilter) (*store.HelpListResult, error) {
 	return res, nil
 }
 
-// ListMine returns help requests created by the given user (requester lookup).
-func (s *Service) ListMine(userID string, page, pageSize int) (*store.HelpListResult, error) {
+// ListMine returns help requests created by the given user (requester lookup),
+// including stageEvents for stepper timestamps.
+func (s *Service) ListMine(userID string, page, pageSize int) (*MineListResult, error) {
 	userID = strings.TrimSpace(userID)
+	empty := &MineListResult{Items: []ListItem{}, Total: 0, Page: 1, Pages: 1}
 	if userID == "" {
-		return &store.HelpListResult{Items: []store.HelpRequest{}, Total: 0, Page: 1, Pages: 1}, nil
+		return empty, nil
 	}
-	return s.List(store.HelpListFilter{
+	res, err := s.List(store.HelpListFilter{
 		UserID:   userID,
 		Sort:     "newest",
 		Page:     page,
 		PageSize: pageSize,
 	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(res.Items))
+	for i := range res.Items {
+		ids[i] = res.Items[i].ID
+	}
+	eventsByID, err := s.store.ListStageEventsForRequests(ids)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ListItem, 0, len(res.Items))
+	for _, r := range res.Items {
+		ev := eventsByID[r.ID]
+		if ev == nil {
+			ev = []store.StageEvent{}
+		}
+		items = append(items, ListItem{HelpRequest: r, StageEvents: ev})
+	}
+	return &MineListResult{
+		Items: items,
+		Total: res.Total,
+		Page:  res.Page,
+		Pages: res.Pages,
+	}, nil
+}
+
+type MineListResult struct {
+	Items []ListItem `json:"items"`
+	Total int        `json:"total"`
+	Page  int        `json:"page"`
+	Pages int        `json:"pages"`
 }
 
 func (s *Service) GetDetail(id string) (*Detail, error) {
@@ -154,7 +208,11 @@ func (s *Service) GetDetail(id string) (*Detail, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Detail{HelpRequest: *r, Notes: notes, Participants: parts}, nil
+	events, err := s.store.ListStageEvents(r.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Detail{HelpRequest: *r, Notes: notes, Participants: parts, StageEvents: events}, nil
 }
 
 type UpdateInput struct {
@@ -171,6 +229,59 @@ func (s *Service) UpdateStatus(id string, in UpdateInput) (*Detail, error) {
 		return nil, err
 	}
 	if err := s.store.UpdateHelpRequestStatus(r.ID, status); err != nil {
+		return nil, err
+	}
+	return s.GetDetail(r.ID)
+}
+
+type StageInput struct {
+	Stage string `json:"stage"`
+}
+
+// UpdateStage moves the progress stage. Caller must be an assigned volunteer.
+func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in StageInput) (*Detail, error) {
+	stage := strings.TrimSpace(in.Stage)
+	if stage == "" || !allowedStages[stage] {
+		return nil, ErrInvalidStage
+	}
+	volunteerUserID = strings.TrimSpace(volunteerUserID)
+	if volunteerUserID == "" {
+		return nil, ErrNotVolunteer
+	}
+	r, err := s.store.GetHelpRequest(id)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.store.IsParticipant(r.ID, volunteerUserID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, ErrNotAssignee
+	}
+	from := r.Stage
+	if strings.TrimSpace(from) == "" {
+		from = "received"
+	}
+	if from == stage {
+		return s.GetDetail(r.ID)
+	}
+	if err := s.store.UpdateHelpRequestStage(r.ID, stage); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(volunteerName)
+	if name == "" {
+		name = "志愿者"
+	}
+	if err := s.store.CreateStageEvent(&store.StageEvent{
+		ID:              uuid.NewString(),
+		HelpRequestID:   r.ID,
+		FromStage:       from,
+		ToStage:         stage,
+		ChangedByUserID: volunteerUserID,
+		ChangedByName:   name,
+		CreatedAt:       time.Now().UTC(),
+	}); err != nil {
 		return nil, err
 	}
 	return s.GetDetail(r.ID)
