@@ -16,6 +16,16 @@ go run ./cmd/server
 go run ./cmd/seed
 ```
 
+Sandbox Neon mock dataset (idempotent fixed UUIDs; bcrypt via Go `bcrypt.DefaultCost`):
+
+```bash
+# Sandbox Neon project jiecai-com only — never jiecai-com-prod. Do not commit the URL.
+export DATABASE_URL='postgresql://USER:PASSWORD@ep-….us-east-2.aws.neon.tech/jiecai?sslmode=require'
+go run ./cmd/seed -mock
+```
+
+`-mock` refuses Neon project `jiecai-com-prod` via `SHOW neon.project_id`. Details: root README **Seeding sandbox data**.
+
 Neon (project `jiecai-com`, database `jiecai`) uses the same variable with
 `sslmode=require`. Set that value only in the Render dashboard. Do not commit it.
 
