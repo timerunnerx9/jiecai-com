@@ -411,7 +411,7 @@ export default function VolunteerWorkspacePage() {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-medium">协作志愿者</p>
                     <button type="button" className="btn-secondary w-full text-sm sm:w-auto" disabled={busy} onClick={joinCase}>
-                      我来参与
+                      我可以帮忙
                     </button>
                   </div>
                   {(selected.participants || []).length === 0 ? (

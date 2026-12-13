@@ -199,7 +199,7 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
+                placeholder="you@example.com"
                 autoComplete="email"
               />
               <span className="font-normal text-[var(--muted)]">

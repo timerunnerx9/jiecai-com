@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { CONTACT_EMAIL, CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
+
+export const metadata: Metadata = {
+  title: "关于我们",
+  description: "了解杰财网：志愿者协助在美华人用中文对接正规报警流程。",
+};
 
 export default function AboutPage() {
   return (
@@ -18,6 +25,14 @@ export default function AboutPage() {
           <p>
             梁杰财的案件是压垮骆驼的最后一根稻草。它让我们明白：我们不发声，就没有人替我们发声；我们不团结，就没有人站在我们身边。让自己的声音被听见，是第一步。别再怕麻烦，遇到不公和歧视就站出来，维护自己应有的权益。
           </p>
+          {hasContactEmail ? (
+            <p>
+              联系我们：{" "}
+              <a href={CONTACT_MAILTO} className="font-medium text-[var(--navy)] underline-offset-2 hover:underline">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
+          ) : null}
         </div>
       </section>
       <SiteFooter />

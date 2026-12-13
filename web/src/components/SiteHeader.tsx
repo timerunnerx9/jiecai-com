@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
 import { UserAvatarMenu } from "@/components/UserAvatarMenu";
 import { useAuth } from "@/lib/auth";
+import { CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
 
 export function SiteHeader() {
@@ -77,18 +78,22 @@ export function SiteHeader() {
     );
   }
 
+  const badgeFull = t("betaBadge");
+  const badgeShort = t("betaBadgeShort");
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
-      <div className="shell flex items-center justify-between gap-3 py-3 sm:py-4 lg:items-end">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 lg:flex-col lg:items-start lg:gap-1">
-          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--accent-deep)] sm:px-2.5 sm:text-xs">
-            {t("betaBadge")}
+    <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
+      <div className="shell flex min-w-0 items-center justify-between gap-2 py-3 sm:gap-3 sm:py-4 xl:items-end">
+        <div className="flex min-w-0 max-w-[min(100%,14rem)] flex-1 flex-col items-start gap-1 sm:max-w-[18rem] xl:max-w-[22rem] xl:flex-none">
+          <span className="inline-flex max-w-full shrink-0 items-center rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight text-[var(--accent-deep)] sm:px-2 sm:text-[11px] xl:px-2.5 xl:text-xs">
+            <span className="xl:hidden">{badgeShort}</span>
+            <span className="hidden xl:inline">{badgeFull}</span>
           </span>
-          <Link href="/" className="flex min-w-0 max-w-full items-center gap-2.5 sm:gap-3">
-            <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+          <Link href="/" className="flex min-w-0 max-w-full items-center gap-2 sm:gap-2.5">
+            <BrandMark className="h-8 w-8 shrink-0 sm:h-9 sm:w-9 xl:h-10 xl:w-10" />
             <span className="min-w-0">
-              <span className="brand block truncate text-base leading-tight sm:text-lg">
-                {t("brandLatin")} {t("brand")}
+              <span className="brand block truncate text-sm leading-tight sm:text-base xl:text-lg">
+                {locale === "en" ? t("brand") : `${t("brandLatin")} ${t("brand")}`}
               </span>
               <span className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">
                 {t("partnerTagline")}
@@ -97,7 +102,7 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <nav className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
+        <nav className="hidden min-w-0 shrink items-center gap-2.5 xl:flex xl:gap-4">
           {nav.map((item) => (
             <Link
               key={`${item.label}-${item.href}`}
@@ -110,7 +115,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <LanguageSelect compact />
           <Link
             href="/memorial"
@@ -118,9 +123,11 @@ export function SiteHeader() {
           >
             {t("memorial")}
           </Link>
-          <a href="mailto:hello@jiecai.com" className="btn-primary text-sm">
-            {t("contact")}
-          </a>
+          {hasContactEmail ? (
+            <a href={CONTACT_MAILTO} className="btn-primary text-sm">
+              {t("contact")}
+            </a>
+          ) : null}
           {user?.isAdmin && (
             <Link
               href="/admin/volunteers"
@@ -143,7 +150,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] lg:hidden"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "关闭菜单" : "打开菜单"}
@@ -165,10 +172,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <div
-          id="mobile-nav"
-          className="border-t border-[var(--line)] bg-white lg:hidden"
-        >
+        <div id="mobile-nav" className="border-t border-[var(--line)] bg-white xl:hidden">
           <nav className="shell flex flex-col gap-1 py-3">
             {nav.map((item) => (
               <Link
@@ -188,9 +192,11 @@ export function SiteHeader() {
             </Link>
             <div className="mt-2 flex flex-col gap-3 border-t border-[var(--line)] px-3 pt-4">
               <LanguageSelect className="w-full justify-between" />
-              <a href="mailto:hello@jiecai.com" className="btn-primary w-full">
-                {t("contact")}
-              </a>
+              {hasContactEmail ? (
+                <a href={CONTACT_MAILTO} className="btn-primary w-full">
+                  {t("contact")}
+                </a>
+              ) : null}
               {user?.isAdmin && (
                 <Link
                   href="/admin/volunteers"
