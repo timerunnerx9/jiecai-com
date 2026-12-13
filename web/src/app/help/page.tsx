@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { VoiceDictation } from "@/components/VoiceDictation";
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { US_STATES } from "@/lib/us-states";
 
@@ -13,6 +14,7 @@ const STORY_SAMPLE = `例如：昨天晚上约 9 点，在纽约地铁 D 线 For
 
 export default function HelpPage() {
   const { t } = useI18n();
+  const { token } = useAuth();
   const [story, setStory] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -38,14 +40,17 @@ export default function HelpPage() {
 
     setSubmitting(true);
     try {
-      const req = await api.createHelp({
-        story: story.trim(),
-        phone: phone.trim(),
-        email: email.trim() || undefined,
-        contactName: contactName.trim() || undefined,
-        state: state || undefined,
-        city: city.trim() || undefined,
-      });
+      const req = await api.createHelp(
+        {
+          story: story.trim(),
+          phone: phone.trim(),
+          email: email.trim() || undefined,
+          contactName: contactName.trim() || undefined,
+          state: state || undefined,
+          city: city.trim() || undefined,
+        },
+        token,
+      );
       setDoneId(req.shortId || req.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "提交失败");
@@ -66,9 +71,16 @@ export default function HelpPage() {
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">请求编号：{doneId}</p>
             <p className="mt-4 text-sm leading-6 text-[var(--muted)]">{t("disclaimer")}</p>
-            <Link href="/" className="btn-primary mt-8 inline-flex w-full sm:w-auto">
-              返回首页
-            </Link>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {token && (
+                <Link href="/help/mine" className="btn-primary inline-flex w-full sm:w-auto">
+                  查看我的求助
+                </Link>
+              )}
+              <Link href="/" className="btn-secondary inline-flex w-full sm:w-auto">
+                返回首页
+              </Link>
+            </div>
           </div>
         </section>
         <SiteFooter />
