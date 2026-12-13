@@ -29,8 +29,12 @@ function WeChatCallbackInner() {
 
     api
       .me(token)
-      .then(({ user }) => {
-        setSession(token, user);
+      .then(({ user, volunteerStatus, isAdmin }) => {
+        setSession(token, {
+          ...user,
+          volunteerStatus: (volunteerStatus as typeof user.volunteerStatus) || "",
+          isAdmin: Boolean(isAdmin),
+        });
         router.replace(next.startsWith("/") ? next : "/");
       })
       .catch(() => {

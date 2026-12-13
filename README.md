@@ -89,7 +89,7 @@ For the full sandbox Neon dataset (fixed UUIDs, all statuses), see [Seeding sand
 1. Register or sign in (email, phone, or the Google demo form; WeChat is not open).
 2. Choose **我是志愿者** or **我需要帮助**.
 3. Someone who needs help types or dictates a story (Mandarin, browser speech). Phone is required.
-4. A volunteer completes a profile, then uses the dashboard to read requests, call back, and update status.
+4. A volunteer completes a profile (status starts as pending). An admin listed in `JIECAI_ADMIN_EMAILS` approves them at `/admin/volunteers`, then they can use the dashboard to read requests, call back, and update status.
 
 ## Database migrations
 
@@ -164,6 +164,7 @@ Same-origin `/api` calls from the site do not need CORS. Direct browser calls to
 | --- | --- | --- |
 | `DATABASE_URL` | Render only, secret | Neon direct string, database `jiecai`, `sslmode=require`. Never commit it. |
 | `JIECAI_JWT_SECRET` | Render (generated) | Signing secret. The code reads this name, not `JWT_SECRET`. Placeholder in `api/.env.example` only. |
+| `JIECAI_ADMIN_EMAILS` | Render / local | Comma-separated admin emails (case-insensitive). Can approve/reject volunteers at `/admin/volunteers`. |
 | `JIECAI_CORS_ORIGINS` | Render, set by `render.yaml` | `https://jiecai-com.vercel.app,http://localhost:3000,http://127.0.0.1:3000` |
 | `JIECAI_WEB_ORIGIN` | Render, set by `render.yaml` | `https://jiecai-com.vercel.app` (WeChat return URL, if WeChat is turned on later) |
 | `JIECAI_API_ORIGIN` | Vercel project (build time) | `https://jiecai-api.onrender.com`, no trailing slash |

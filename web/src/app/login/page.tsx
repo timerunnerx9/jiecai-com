@@ -21,7 +21,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
-  const { setSession } = useAuth();
+  const { setSession, refresh } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [method, setMethod] = useState<Method>("email");
   const [name, setName] = useState("");
@@ -47,6 +47,7 @@ function LoginForm() {
           email: googleEmail,
         });
         setSession(res.token, res.user);
+        await refresh();
         router.push(next);
         return;
       }
@@ -67,6 +68,7 @@ function LoginForm() {
               password,
             });
       setSession(res.token, res.user);
+      await refresh();
       router.push(next);
     } catch (err) {
       if (err instanceof ApiError) {
