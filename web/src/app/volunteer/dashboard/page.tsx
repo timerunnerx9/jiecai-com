@@ -1,38 +1,82 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { HelpRequest } from "@/lib/types";
+import type { HelpRequest, RequestNote, VolunteerStats } from "@/lib/types";
+import { stateLabel, US_STATES } from "@/lib/us-states";
 
 const statusLabel: Record<string, string> = {
-  new: "新请求",
+  new: "新求助",
   contacted: "已联系",
   in_progress: "协助中",
   resolved: "已完成",
 };
 
-export default function VolunteerDashboardPage() {
+function asNotes(notes: HelpRequest["notes"]): RequestNote[] {
+  if (!notes) return [];
+  if (Array.isArray(notes)) return notes;
+  return [];
+}
+
+function daysLabel(days?: number) {
+  if (days == null) return "";
+  if (days === 0) return "今天";
+  if (days === 1) return "已过 1 天";
+  return `已过 ${days} 天`;
+}
+
+export default function VolunteerWorkspacePage() {
   const router = useRouter();
   const { user, token, loading } = useAuth();
   const [items, setItems] = useState<HelpRequest[]>([]);
   const [selected, setSelected] = useState<HelpRequest | null>(null);
-  const [notes, setNotes] = useState("");
+  const [stats, setStats] = useState<VolunteerStats | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("all");
+  const [stateFilter, setStateFilter] = useState("all");
+  const [sort, setSort] = useState("newest");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await api.listHelp(token);
-      setItems(res.items || []);
+      const [list, nextStats] = await Promise.all([
+        api.listHelp(token, {
+          q,
+          status,
+          state: stateFilter === "all" ? undefined : stateFilter,
+          sort,
+          page,
+          pageSize: 8,
+        }),
+        api.volunteerStats(token),
+      ]);
+      setItems(list.items || []);
+      setPages(list.pages || 1);
+      setTotal(list.total || 0);
+      setStats(nextStats);
+      if (selected) {
+        const still = (list.items || []).find((i) => i.id === selected.id);
+        if (still) {
+          const detail = await api.getHelp(token, selected.id);
+          setSelected(detail);
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "加载失败");
     }
-  }, [token]);
+  }, [token, q, status, stateFilter, sort, page, selected]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -48,21 +92,66 @@ export default function VolunteerDashboardPage() {
     if (user?.isVolunteer && token) {
       load();
     }
-  }, [user, token, load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on filter/page changes only
+  }, [user, token, q, status, stateFilter, sort, page]);
 
-  async function updateStatus(status: string) {
+  async function openDetail(item: HelpRequest) {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const detail = await api.getHelp(token, item.id);
+      setSelected(detail);
+      setNoteDraft("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "加载详情失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateStatus(nextStatus: string) {
     if (!token || !selected) return;
     setBusy(true);
     setError("");
     try {
-      const updated = await api.updateHelp(token, selected.id, {
-        status,
-        notes: notes.trim(),
-      });
+      const updated = await api.updateHelp(token, selected.id, { status: nextStatus });
       setSelected(updated);
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "更新失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function joinCase() {
+    if (!token || !selected) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await api.joinHelp(token, selected.id);
+      setSelected(updated);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "加入失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitNote(e: FormEvent) {
+    e.preventDefault();
+    if (!token || !selected || !noteDraft.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await api.addHelpNote(token, selected.id, noteDraft.trim());
+      setSelected(updated);
+      setNoteDraft("");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "备注失败");
     } finally {
       setBusy(false);
     }
@@ -77,95 +166,194 @@ export default function VolunteerDashboardPage() {
     );
   }
 
+  const notes = asNotes(selected?.notes);
+
   return (
-    <main>
+    <main className="flex min-h-screen flex-col">
       <SiteHeader />
-      <section className="shell space-y-6 pb-20 pt-4">
-        <div className="rise flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <Link href="/" className="text-sm text-[var(--muted)]">
+      <section className="shell flex-1 space-y-4 pb-10 pt-3 sm:space-y-6 sm:pb-16 sm:pt-4">
+        <div className={`rise flex flex-wrap items-end justify-between gap-3 ${selected ? "hidden lg:flex" : ""}`}>
+          <div className="min-w-0">
+            <Link href="/" className="inline-flex min-h-10 items-center text-sm text-[var(--muted)]">
               ← 返回
             </Link>
-            <h1 className="brand mt-2 text-4xl">志愿者仪表盘</h1>
-            <p className="mt-2 text-[var(--muted)]">
-              查看求助 → 回电核实 → 协助正式报警
-            </p>
+            <h1 className="brand mt-1 text-3xl sm:mt-2 sm:text-4xl">互助工作台</h1>
+            <p className="mt-2 text-sm text-[var(--muted)] sm:text-base">一起跟进求助、留言协作、协助报案</p>
           </div>
-          <button type="button" className="btn-secondary" onClick={load}>
+          <button type="button" className="btn-secondary w-full sm:w-auto" onClick={load}>
             刷新
           </button>
         </div>
 
+        {stats && (
+          <div className={`rise rise-delay grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 ${selected ? "hidden lg:grid" : ""}`}>
+            {[
+              ["我参与的", stats.joinedCount],
+              ["进行中", stats.activeCount],
+              ["已完成", stats.resolvedCount],
+              ["我的备注", stats.notesCount],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="panel px-3 py-3 sm:px-4">
+                <p className="text-xs text-[var(--muted)]">{label}</p>
+                <p className="mt-1 text-xl font-bold text-[var(--navy)] sm:text-2xl">{value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className={`panel rise rise-delay space-y-3 p-3 sm:p-4 ${selected ? "hidden lg:block" : ""}`}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input
+              className="field sm:col-span-2"
+              value={q}
+              onChange={(e) => {
+                setPage(1);
+                setQ(e.target.value);
+              }}
+              placeholder="搜索编号、姓名、电话、内容…"
+            />
+            <select
+              className="field"
+              value={status}
+              onChange={(e) => {
+                setPage(1);
+                setStatus(e.target.value);
+              }}
+            >
+              <option value="all">全部状态</option>
+              <option value="new">新求助</option>
+              <option value="contacted">已联系</option>
+              <option value="in_progress">协助中</option>
+              <option value="resolved">已完成</option>
+            </select>
+            <select
+              className="field"
+              value={stateFilter}
+              onChange={(e) => {
+                setPage(1);
+                setStateFilter(e.target.value);
+              }}
+            >
+              <option value="all">全部州</option>
+              {US_STATES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.zh} ({s.code})
+                </option>
+              ))}
+            </select>
+            <select
+              className="field sm:col-span-2 lg:col-span-4"
+              value={sort}
+              onChange={(e) => {
+                setPage(1);
+                setSort(e.target.value);
+              }}
+            >
+              <option value="newest">最新优先</option>
+              <option value="oldest">最早优先</option>
+              <option value="status">按状态</option>
+            </select>
+          </div>
+          <p className="text-sm text-[var(--muted)]">共 {total} 条 · 第 {page}/{pages} 页</p>
+        </div>
+
         {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-          <div className="panel rise rise-delay overflow-hidden">
-            <div className="border-b border-[var(--line)] px-5 py-4 font-medium">
-              求助列表（{items.length}）
-            </div>
+        <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
+          <div className={`panel overflow-hidden ${selected ? "hidden lg:block" : ""}`}>
+            <div className="border-b border-[var(--line)] px-4 py-3 font-medium sm:px-5 sm:py-4">求助列表</div>
             <ul className="divide-y divide-[var(--line)]">
               {items.length === 0 && (
-                <li className="px-5 py-10 text-[var(--muted)]">暂无求助</li>
+                <li className="px-4 py-10 text-[var(--muted)] sm:px-5">没有匹配的求助</li>
               )}
               {items.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
-                    className={`w-full px-5 py-4 text-left transition hover:bg-white/70 ${
-                      selected?.id === item.id ? "bg-white" : ""
+                    className={`w-full px-4 py-4 text-left transition hover:bg-[var(--bg)] sm:px-5 ${
+                      selected?.id === item.id ? "bg-[var(--bg)]" : ""
                     }`}
-                    onClick={() => {
-                      setSelected(item);
-                      setNotes(item.notes || "");
-                    }}
+                    onClick={() => openDetail(item)}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-medium">
-                        {item.contactName || "匿名求助者"}
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 font-semibold text-[var(--navy)]">
+                        <span className="block truncate">
+                          {item.shortId || item.id.slice(0, 8)} · {item.contactName || "匿名求助者"}
+                        </span>
                       </span>
-                      <span className="status-pill">
-                        {statusLabel[item.status] || item.status}
-                      </span>
+                      <span className="status-pill shrink-0">{statusLabel[item.status] || item.status}</span>
                     </div>
-                    <p className="mt-2 line-clamp-2 text-sm text-[var(--muted)]">
-                      {item.story}
-                    </p>
+                    <p className="mt-2 line-clamp-2 text-sm text-[var(--muted)]">{item.story}</p>
                     <p className="mt-2 text-xs text-[var(--muted)]">
-                      {new Date(item.createdAt).toLocaleString("zh-CN")}
+                      {item.state ? `${stateLabel(item.state)} · ` : ""}
+                      {new Date(item.createdAt).toLocaleString("zh-CN")} · {daysLabel(item.daysOpen)}
                     </p>
                   </button>
                 </li>
               ))}
             </ul>
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] px-3 py-3 sm:px-4">
+              <button
+                type="button"
+                className="btn-secondary px-3 text-sm sm:px-4"
+                disabled={page <= 1 || busy}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                上一页
+              </button>
+              <span className="text-sm text-[var(--muted)]">
+                {page} / {pages}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary px-3 text-sm sm:px-4"
+                disabled={page >= pages || busy}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                下一页
+              </button>
+            </div>
           </div>
 
-          <div className="panel rise rise-delay-2 p-6">
+          <div className={`panel p-4 sm:p-6 ${selected ? "" : "hidden lg:block"}`}>
             {!selected ? (
-              <p className="py-16 text-center text-[var(--muted)]">
-                选择左侧一条请求查看详情
-              </p>
+              <p className="py-16 text-center text-[var(--muted)]">选择左侧一条求助查看详情</p>
             ) : (
               <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="brand text-3xl">
-                    {selected.contactName || "匿名求助者"}
-                  </h2>
+                <button
+                  type="button"
+                  className="inline-flex min-h-10 items-center text-sm text-[var(--muted)] lg:hidden"
+                  onClick={() => setSelected(null)}
+                >
+                  ← 返回列表
+                </button>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--accent)]">
+                      请求编号 {selected.shortId || selected.id}
+                    </p>
+                    <h2 className="brand mt-1 text-2xl sm:text-3xl">
+                      {selected.contactName || "匿名求助者"}
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      {selected.state ? `${stateLabel(selected.state)}${selected.city ? ` · ${selected.city}` : ""} · ` : ""}
+                      创建于 {new Date(selected.createdAt).toLocaleString("zh-CN")} ·{" "}
+                      {daysLabel(selected.daysOpen)}
+                    </p>
+                  </div>
                   <span className="status-pill">
                     {statusLabel[selected.status] || selected.status}
                   </span>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl bg-white/80 p-4">
+                  <div className="rounded-xl bg-[var(--bg)] p-4">
                     <p className="text-xs text-[var(--muted)]">回电号码</p>
-                    <a
-                      className="mt-1 block text-lg font-medium text-[var(--accent)]"
-                      href={`tel:${selected.phone}`}
-                    >
+                    <a className="mt-1 block text-lg font-medium text-[var(--accent)]" href={`tel:${selected.phone}`}>
                       {selected.phone}
                     </a>
                   </div>
-                  <div className="rounded-2xl bg-white/80 p-4">
+                  <div className="rounded-xl bg-[var(--bg)] p-4">
                     <p className="text-xs text-[var(--muted)]">邮箱</p>
                     <p className="mt-1">{selected.email || "未提供"}</p>
                   </div>
@@ -173,44 +361,68 @@ export default function VolunteerDashboardPage() {
 
                 <div>
                   <p className="mb-2 text-sm font-medium">事情描述</p>
-                  <div className="whitespace-pre-wrap rounded-2xl bg-white/80 p-4 leading-7">
+                  <div className="whitespace-pre-wrap rounded-xl bg-[var(--bg)] p-4 leading-7">
                     {selected.story}
                   </div>
                 </div>
 
-                <label className="block space-y-2 text-sm">
-                  <span>志愿者备注</span>
-                  <textarea
-                    className="field min-h-28 resize-y"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="核实要点、警局联系结果等"
-                  />
-                </label>
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm font-medium">协作志愿者</p>
+                    <button type="button" className="btn-secondary w-full text-sm sm:w-auto" disabled={busy} onClick={joinCase}>
+                      我来参与
+                    </button>
+                  </div>
+                  {(selected.participants || []).length === 0 ? (
+                    <p className="text-sm text-[var(--muted)]">还没有志愿者加入</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {(selected.participants || []).map((p) => (
+                        <span key={p.userId} className="status-pill">
+                          {p.fullName}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={busy}
-                    onClick={() => updateStatus("contacted")}
-                  >
+                <div>
+                  <p className="mb-2 text-sm font-medium">协作备注</p>
+                  <div className="space-y-3">
+                    {notes.length === 0 && (
+                      <p className="text-sm text-[var(--muted)]">还没有备注，写下核实要点吧</p>
+                    )}
+                    {notes.map((n) => (
+                      <div key={n.id} className="rounded-xl border border-[var(--line)] bg-white p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                          <span className="font-semibold text-[var(--navy)]">{n.volunteerName}</span>
+                          <span>{new Date(n.createdAt).toLocaleString("zh-CN")}</span>
+                        </div>
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{n.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <form className="mt-3 space-y-3" onSubmit={submitNote}>
+                    <textarea
+                      className="field min-h-24 resize-y"
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder="添加备注：回电情况、证据、下一步…"
+                    />
+                    <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy || !noteDraft.trim()}>
+                      添加备注
+                    </button>
+                  </form>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("contacted")}>
                     标记已联系
                   </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={busy}
-                    onClick={() => updateStatus("in_progress")}
-                  >
+                  <button type="button" className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("in_progress")}>
                     协助中
                   </button>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={busy}
-                    onClick={() => updateStatus("resolved")}
-                  >
+                  <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={() => updateStatus("resolved")}>
                     标记完成
                   </button>
                 </div>
@@ -219,6 +431,7 @@ export default function VolunteerDashboardPage() {
           </div>
         </div>
       </section>
+      <SiteFooter />
     </main>
   );
 }

@@ -1,6 +1,15 @@
-import type { AuthResponse, HelpRequest, User, Volunteer } from "./types";
+import type {
+  AuthResponse,
+  FeatureRequest,
+  HelpListResult,
+  HelpRequest,
+  User,
+  Volunteer,
+  VolunteerStats,
+} from "./types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8080/api";
+// Same-origin by default (Next rewrites /api → Go). Override with NEXT_PUBLIC_API_BASE if needed.
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api";
 
 export class ApiError extends Error {
   status: number;
@@ -34,6 +43,15 @@ async function request<T>(
   return data as T;
 }
 
+export type HelpListParams = {
+  q?: string;
+  status?: string;
+  state?: string;
+  sort?: string;
+  page?: number;
+  pageSize?: number;
+};
+
 export const api = {
   register(body: {
     name: string;
@@ -58,12 +76,6 @@ export const api = {
       body: JSON.stringify(body),
     });
   },
-  wechat(body: { name: string; openId: string }) {
-    return request<AuthResponse>("/auth/wechat", {
-      method: "POST",
-      body: JSON.stringify(body),
-    });
-  },
   me(token: string) {
     return request<{ user: User }>("/me", {}, token);
   },
@@ -73,6 +85,8 @@ export const api = {
       phone: string;
       email?: string;
       contactName?: string;
+      state?: string;
+      city?: string;
     },
     token?: string | null,
   ) {
@@ -82,22 +96,43 @@ export const api = {
       token,
     );
   },
-  listHelp(token: string) {
-    return request<{ items: HelpRequest[] }>("/help-requests", {}, token);
+  listHelp(token: string, params: HelpListParams = {}) {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set("q", params.q);
+    if (params.status) qs.set("status", params.status);
+    if (params.state) qs.set("state", params.state);
+    if (params.sort) qs.set("sort", params.sort);
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return request<HelpListResult>(`/help-requests${suffix}`, {}, token);
   },
   getHelp(token: string, id: string) {
     return request<HelpRequest>(`/help-requests/${id}`, {}, token);
   },
-  updateHelp(
-    token: string,
-    id: string,
-    body: { status: string; notes?: string },
-  ) {
+  updateHelp(token: string, id: string, body: { status: string }) {
     return request<HelpRequest>(
       `/help-requests/${id}`,
       { method: "PATCH", body: JSON.stringify(body) },
       token,
     );
+  },
+  addHelpNote(token: string, id: string, body: string) {
+    return request<HelpRequest>(
+      `/help-requests/${id}/notes`,
+      { method: "POST", body: JSON.stringify({ body }) },
+      token,
+    );
+  },
+  joinHelp(token: string, id: string) {
+    return request<HelpRequest>(
+      `/help-requests/${id}/join`,
+      { method: "POST", body: "{}" },
+      token,
+    );
+  },
+  volunteerStats(token: string) {
+    return request<VolunteerStats>("/volunteer/stats", {}, token);
   },
   volunteerSignup(
     token: string,
@@ -105,6 +140,7 @@ export const api = {
       fullName: string;
       phone: string;
       email?: string;
+      state: string;
       city?: string;
       languages?: string;
       bio?: string;
@@ -118,5 +154,18 @@ export const api = {
   },
   volunteerMe(token: string) {
     return request<Volunteer>("/volunteer/me", {}, token);
+  },
+  listFeatureRequests() {
+    return request<{ items: FeatureRequest[] }>("/feature-requests");
+  },
+  createFeatureRequest(
+    body: { body: string; authorName?: string },
+    token?: string | null,
+  ) {
+    return request<FeatureRequest>(
+      "/feature-requests",
+      { method: "POST", body: JSON.stringify(body) },
+      token,
+    );
   },
 };

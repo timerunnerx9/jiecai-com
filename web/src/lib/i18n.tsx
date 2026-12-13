@@ -1,0 +1,139 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+export type Locale = "zh" | "en";
+
+const messages = {
+  zh: {
+    brand: "杰财网",
+    brandLatin: "Jiecai",
+    partnerTagline: "让我们的声音被听见",
+    headline: "用中文说清楚，志愿者帮你报警",
+    subhead: "让语言不再成为障碍，不用害怕，说清楚发生了什么，志愿者协助你正式求助",
+    volunteer: "我是志愿者",
+    volunteerHint: "我想提供帮助，一起传递善意",
+    volunteerCta: "加入志愿者",
+    needHelp: "我需要帮助",
+    needHelpHint: "我想寻求帮助，我们在这里",
+    needHelpCta: "请求帮助",
+    memorial: "纪念梁杰财",
+    language: "语言",
+    logout: "退出",
+    back: "返回",
+    comingSoon: "即将支持",
+    navHome: "首页",
+    navAbout: "关于我们",
+    navVolunteer: "志愿者招募",
+    navFaq: "常见问题",
+    navPrivacy: "安全与隐私",
+    contact: "联系我们",
+    footerCopy: "© 2026 Jiecai 杰财",
+    privacy: "隐私政策",
+    terms: "服务条款",
+    safety: "安全承诺",
+    disclaimer:
+      "免责声明：本平台由志愿者提供协助，帮助您用中文整理情况并联系正规报警流程。我们不保证一定能成功立案或获得警方受理，也不替代当地紧急救援与官方执法部门。",
+  },
+  en: {
+    brand: "Jiecai",
+    brandLatin: "Jiecai",
+    partnerTagline: "Let our voices be heard",
+    headline: "Explain clearly in Chinese — volunteers help you report to police",
+    subhead:
+      "Language should not be a barrier. Don’t be afraid — say what happened, and volunteers will help you seek formal help",
+    volunteer: "I am a volunteer",
+    volunteerHint: "I want to help and pass on kindness",
+    volunteerCta: "Join as a volunteer",
+    needHelp: "I need help",
+    needHelpHint: "I want to ask for help — we are here",
+    needHelpCta: "Request help",
+    memorial: "In memory of Jacky Liang",
+    language: "Language",
+    logout: "Log out",
+    back: "Back",
+    comingSoon: "Coming soon",
+    navHome: "Home",
+    navAbout: "About",
+    navVolunteer: "Volunteers",
+    navFaq: "FAQ",
+    navPrivacy: "Safety & privacy",
+    contact: "Contact",
+    footerCopy: "© 2026 Jiecai",
+    privacy: "Privacy",
+    terms: "Terms",
+    safety: "Safety promise",
+    disclaimer:
+      "Disclaimer: This platform is volunteer-assisted. We help you describe the situation in Chinese and connect to formal police reporting. We do not guarantee a case will be filed or accepted, and we do not replace emergency services or official law enforcement.",
+  },
+} as const;
+
+export type MessageKey = keyof typeof messages.zh;
+
+type I18nValue = {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: (key: MessageKey) => string;
+  availableLocales: { code: Locale; label: string; enabled: boolean }[];
+};
+
+const I18nContext = createContext<I18nValue | null>(null);
+const STORAGE_KEY = "jiecai_locale";
+
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>("zh");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === "zh" || saved === "en") setLocaleState(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setLocale = useCallback((next: Locale) => {
+    if (next !== "zh" && next !== "en") return;
+    setLocaleState(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const t = useCallback(
+    (key: MessageKey) => messages[locale][key] ?? messages.zh[key],
+    [locale],
+  );
+
+  const value = useMemo<I18nValue>(
+    () => ({
+      locale,
+      setLocale,
+      t,
+      availableLocales: [
+        { code: "zh", label: "中文", enabled: true },
+        { code: "en", label: "English", enabled: true },
+      ],
+    }),
+    [locale, setLocale, t],
+  );
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  const ctx = useContext(I18nContext);
+  if (!ctx) {
+    throw new Error("useI18n must be used within I18nProvider");
+  }
+  return ctx;
+}

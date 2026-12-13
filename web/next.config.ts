@@ -1,9 +1,18 @@
 import type { NextConfig } from "next";
 
+const apiOrigin = process.env.JIECAI_API_ORIGIN ?? "http://localhost:8080";
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${apiOrigin}/api/:path*`,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,0 +1,178 @@
+package store
+
+import (
+	"embed"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+//go:embed migrations/*.sql
+var migrationFS embed.FS
+
+func (s *Store) migratePostgres() error {
+	if _, err := s.db.Exec(`
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`); err != nil {
+		return fmt.Errorf("schema_migrations: %w", err)
+	}
+
+	entries, err := migrationFS.ReadDir("migrations")
+	if err != nil {
+		return fmt.Errorf("read migrations: %w", err)
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+			files = append(files, e.Name())
+		}
+	}
+	sort.Strings(files)
+
+	for _, name := range files {
+		var exists int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE version = $1`, name).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		body, err := migrationFS.ReadFile("migrations/" + name)
+		if err != nil {
+			return err
+		}
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(string(body)); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("apply %s: %w", name, err)
+		}
+		if _, err := tx.Exec(`INSERT INTO schema_migrations (version) VALUES ($1)`, name); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return s.BackfillShortIDs()
+}
+
+func (s *Store) migrateSQLite() error {
+	_, err := s.db.Exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  wechat_openid TEXT NOT NULL DEFAULT '',
+  auth_provider TEXT NOT NULL DEFAULT 'password',
+  password_hash TEXT NOT NULL DEFAULT '',
+  is_volunteer INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email != '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone != '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_wechat ON users(wechat_openid) WHERE wechat_openid != '';
+
+CREATE TABLE IF NOT EXISTS volunteers (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  full_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  languages TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS help_requests (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL DEFAULT '',
+  short_id TEXT NOT NULL DEFAULT '',
+  story TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  contact_name TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  state TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS request_notes (
+  id TEXT PRIMARY KEY,
+  help_request_id TEXT NOT NULL REFERENCES help_requests(id),
+  volunteer_user_id TEXT NOT NULL,
+  volunteer_name TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS request_participants (
+  help_request_id TEXT NOT NULL REFERENCES help_requests(id),
+  volunteer_user_id TEXT NOT NULL,
+  full_name TEXT NOT NULL DEFAULT '',
+  joined_at TEXT NOT NULL,
+  PRIMARY KEY (help_request_id, volunteer_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS feature_requests (
+  id TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  author_name TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+`)
+	if err != nil {
+		return err
+	}
+	if err := s.ensureSQLiteColumns(); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`
+CREATE INDEX IF NOT EXISTS idx_volunteers_state ON volunteers(state);
+CREATE INDEX IF NOT EXISTS idx_help_requests_created ON help_requests(created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_help_requests_short ON help_requests(short_id) WHERE short_id != '';
+CREATE INDEX IF NOT EXISTS idx_request_notes_req ON request_notes(help_request_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_request_participants_user ON request_participants(volunteer_user_id);
+CREATE INDEX IF NOT EXISTS idx_feature_requests_created ON feature_requests(created_at DESC);
+`); err != nil {
+		return err
+	}
+	return s.BackfillShortIDs()
+}
+
+func (s *Store) ensureSQLiteColumns() error {
+	adds := []struct {
+		table, column, ddl string
+	}{
+		{"volunteers", "state", `ALTER TABLE volunteers ADD COLUMN state TEXT NOT NULL DEFAULT ''`},
+		{"volunteers", "updated_at", `ALTER TABLE volunteers ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`},
+		{"help_requests", "short_id", `ALTER TABLE help_requests ADD COLUMN short_id TEXT NOT NULL DEFAULT ''`},
+		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`},
+		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`},
+		{"users", "wechat_openid", `ALTER TABLE users ADD COLUMN wechat_openid TEXT NOT NULL DEFAULT ''`},
+	}
+	for _, a := range adds {
+		var count int
+		q := fmt.Sprintf(`SELECT COUNT(*) FROM pragma_table_info('%s') WHERE name = '%s'`, a.table, a.column)
+		if err := s.db.QueryRow(q).Scan(&count); err != nil {
+			return err
+		}
+		if count == 0 {
+			if _, err := s.db.Exec(a.ddl); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
