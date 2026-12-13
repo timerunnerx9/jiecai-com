@@ -66,20 +66,45 @@ func (s *Store) BackfillShortIDs() error {
 		ids = append(ids, id)
 	}
 	for _, id := range ids {
-		short := ShortIDFromUUID(id)
-		if _, err := s.db.Exec(s.rebind(`UPDATE help_requests SET short_id = ? WHERE id = ?`), short, id); err != nil {
-			return err
+		var lastErr error
+		for n := shortIDMinHex; n <= shortIDMaxHex; n++ {
+			short := shortIDFromUUID(id, n)
+			_, err := s.db.Exec(s.rebind(`UPDATE help_requests SET short_id = ? WHERE id = ?`), short, id)
+			if err == nil {
+				lastErr = nil
+				break
+			}
+			if !isUniqueViolation(err) {
+				return err
+			}
+			lastErr = err
+		}
+		if lastErr != nil {
+			return fmt.Errorf("backfill short_id for %s: %w", id, lastErr)
 		}
 	}
 	return nil
 }
 
+const (
+	shortIDMinHex = 6
+	shortIDMaxHex = 8
+)
+
+// ShortIDFromUUID returns JC- plus the first 6 hex digits of id (uppercase).
 func ShortIDFromUUID(id string) string {
+	return shortIDFromUUID(id, shortIDMinHex)
+}
+
+func shortIDFromUUID(id string, hexLen int) string {
 	clean := strings.ReplaceAll(id, "-", "")
-	if len(clean) < 4 {
+	if hexLen < 1 {
+		hexLen = shortIDMinHex
+	}
+	if len(clean) < hexLen {
 		return "JC-" + strings.ToUpper(clean)
 	}
-	return "JC-" + strings.ToUpper(clean[:4])
+	return "JC-" + strings.ToUpper(clean[:hexLen])
 }
 
 func (s *Store) CreateRequestNote(n *RequestNote) error {
