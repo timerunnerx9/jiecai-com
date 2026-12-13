@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { HelpStageStepper } from "@/components/HelpStageStepper";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, ApiError } from "@/lib/api";
@@ -15,6 +16,8 @@ const statusLabel: Record<string, string> = {
   contacted: "已联系",
   in_progress: "协助中",
   resolved: "已完成",
+  closed: "已结案",
+  cancelled: "已取消",
 };
 
 function storyPreview(story: string) {
@@ -129,7 +132,7 @@ export default function MyHelpRequestsPage() {
               .filter(Boolean)
               .join(" · ");
             return (
-              <li key={item.id} className="panel rise p-4 sm:p-5">
+              <li key={item.id} className="panel rise space-y-4 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-[var(--navy)]">
                     编号 {item.shortId || item.id.slice(0, 8)}
@@ -138,8 +141,14 @@ export default function MyHelpRequestsPage() {
                     {statusLabel[item.status] || item.status}
                   </span>
                 </div>
-                <p className="mt-3 text-sm leading-6 text-[var(--ink)]">{storyPreview(item.story)}</p>
-                <p className="mt-3 text-xs text-[var(--muted)]">
+                <p className="text-sm leading-6 text-[var(--ink)]">{storyPreview(item.story)}</p>
+                <HelpStageStepper
+                  stage={item.stage}
+                  status={item.status}
+                  stageEvents={item.stageEvents}
+                  createdAt={item.createdAt}
+                />
+                <p className="text-xs text-[var(--muted)]">
                   {formatWhen(item.createdAt)}
                   {place ? ` · ${place}` : ""}
                   {item.daysOpen != null ? ` · ${item.daysOpen === 0 ? "今天" : `已过 ${item.daysOpen} 天`}` : ""}

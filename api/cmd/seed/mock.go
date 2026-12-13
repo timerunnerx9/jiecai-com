@@ -233,18 +233,40 @@ func insertHelpRequests(st *store.Store) error {
 		} else {
 			userID = nil
 		}
+		stage := stageFromStatus(r.status)
 		_, err := st.Exec(`
-			INSERT INTO help_requests (id, short_id, user_id, story, phone, email, contact_name, status, state, city, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '', $11, $12)
+			INSERT INTO help_requests (id, short_id, user_id, story, phone, email, contact_name, status, stage, state, city, notes, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, '', $12, $13)
 			ON CONFLICT (id) DO NOTHING`,
-			r.id, r.shortID, userID, r.story, r.phone, r.email, r.contact, r.status, r.state, r.city, t, t,
+			r.id, r.shortID, userID, r.story, r.phone, r.email, r.contact, r.status, stage, r.state, r.city, t, t,
 		)
 		if err != nil {
 			return fmt.Errorf("insert help_request %s: %w", r.shortID, err)
 		}
+		// Deterministic event id derived from the help request id (no personal data).
+		eventID := "a" + strings.TrimPrefix(r.id, r.id[:1])
+		_, _ = st.Exec(`
+			INSERT INTO help_request_stage_events (id, help_request_id, from_stage, to_stage, changed_by_user_id, changed_by_name, created_at)
+			VALUES ($1, $2, '', $3, NULL, '', $4)
+			ON CONFLICT (id) DO NOTHING`,
+			eventID, r.id, stage, t,
+		)
 	}
-	fmt.Println("help_requests: upserted (8 fixed IDs; statuses new/contacted/in_progress/resolved)")
+	fmt.Println("help_requests: upserted (8 fixed IDs; statuses + stages)")
 	return nil
+}
+
+func stageFromStatus(status string) string {
+	switch status {
+	case "contacted":
+		return "callback_confirm"
+	case "in_progress":
+		return "gathering_info"
+	case "resolved", "closed":
+		return "follow_up"
+	default:
+		return "received"
+	}
 }
 
 func insertRequestNotes(st *store.Store) error {

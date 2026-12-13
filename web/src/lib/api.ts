@@ -200,6 +200,13 @@ export const api = {
       token,
     );
   },
+  updateHelpStage(token: string, id: string, body: { stage: string }) {
+    return request<HelpRequest>(
+      `/help-requests/${id}/stage`,
+      { method: "PATCH", body: JSON.stringify(body) },
+      token,
+    );
+  },
   addHelpNote(token: string, id: string, body: string) {
     return request<HelpRequest>(
       `/help-requests/${id}/notes`,

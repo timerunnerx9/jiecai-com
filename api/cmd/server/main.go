@@ -167,6 +167,7 @@ func (s *server) routes() http.Handler {
 				vol.Get("/help-requests", s.handleListHelp)
 				vol.Get("/help-requests/{id}", s.handleGetHelp)
 				vol.Patch("/help-requests/{id}", s.handleUpdateHelp)
+				vol.Patch("/help-requests/{id}/stage", s.handleUpdateHelpStage)
 				vol.Post("/help-requests/{id}/notes", s.handleAddNote)
 				vol.Post("/help-requests/{id}/join", s.handleJoinHelp)
 				vol.Get("/volunteer/stats", s.handleVolunteerStats)
@@ -607,6 +608,33 @@ func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Status updates must not silently join the volunteer; use POST .../join.
+	writeJSON(w, http.StatusOK, item)
+}
+
+func (s *server) handleUpdateHelpStage(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	u := auth.UserFromContext(r.Context())
+	var in help.StageInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "无效请求")
+		return
+	}
+	item, err := s.help.UpdateStage(id, u.ID, s.volunteerDisplayName(u), in)
+	if err != nil {
+		switch {
+		case errors.Is(err, help.ErrInvalidStage):
+			writeError(w, http.StatusBadRequest, "无效进度阶段")
+		case errors.Is(err, help.ErrNotAssignee):
+			writeError(w, http.StatusForbidden, "仅已参与的志愿者可更新进度")
+		case errors.Is(err, help.ErrNotVolunteer):
+			writeError(w, http.StatusForbidden, "仅志愿者可访问")
+		case errors.Is(err, store.ErrNotFound):
+			writeError(w, http.StatusNotFound, "未找到请求")
+		default:
+			writeError(w, http.StatusInternalServerError, "更新进度失败")
+		}
+		return
+	}
 	writeJSON(w, http.StatusOK, item)
 }
 

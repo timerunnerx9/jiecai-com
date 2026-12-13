@@ -186,6 +186,96 @@ func (s *Store) ListParticipants(helpRequestID string) ([]Participant, error) {
 	return out, rows.Err()
 }
 
+func (s *Store) IsParticipant(helpRequestID, userID string) (bool, error) {
+	var n int
+	err := s.db.QueryRow(s.rebind(
+		`SELECT COUNT(*) FROM request_participants
+		 WHERE help_request_id = ? AND volunteer_user_id = ?`),
+		helpRequestID, userID,
+	).Scan(&n)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+func (s *Store) CreateStageEvent(e *StageEvent) error {
+	var changedBy any
+	if strings.TrimSpace(e.ChangedByUserID) == "" {
+		changedBy = nil
+		if s.driver == driverSQLite {
+			changedBy = ""
+		}
+	} else {
+		changedBy = e.ChangedByUserID
+	}
+	_, err := s.db.Exec(s.rebind(
+		`INSERT INTO help_request_stage_events
+		 (id, help_request_id, from_stage, to_stage, changed_by_user_id, changed_by_name, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`),
+		e.ID, e.HelpRequestID, e.FromStage, e.ToStage, changedBy, e.ChangedByName, s.timeArg(e.CreatedAt),
+	)
+	return err
+}
+
+func (s *Store) ListStageEvents(helpRequestID string) ([]StageEvent, error) {
+	idExpr := "id"
+	helpExpr := "help_request_id"
+	userExpr := "COALESCE(changed_by_user_id, '')"
+	if s.driver == driverPostgres {
+		idExpr = "id::text"
+		helpExpr = "help_request_id::text"
+		userExpr = "COALESCE(changed_by_user_id::text, '')"
+	}
+	q := fmt.Sprintf(
+		`SELECT %s, %s, from_stage, to_stage, %s, changed_by_name, created_at
+		 FROM help_request_stage_events
+		 WHERE help_request_id = ? ORDER BY created_at ASC`,
+		idExpr, helpExpr, userExpr,
+	)
+	rows, err := s.db.Query(s.rebind(q), helpRequestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StageEvent
+	for rows.Next() {
+		var e StageEvent
+		var created any
+		if err := rows.Scan(
+			&e.ID, &e.HelpRequestID, &e.FromStage, &e.ToStage,
+			&e.ChangedByUserID, &e.ChangedByName, &created,
+		); err != nil {
+			return nil, err
+		}
+		t, err := coerceTime(created)
+		if err != nil {
+			return nil, err
+		}
+		e.CreatedAt = t
+		out = append(out, e)
+	}
+	if out == nil {
+		out = []StageEvent{}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ListStageEventsForRequests(ids []string) (map[string][]StageEvent, error) {
+	out := make(map[string][]StageEvent, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	for _, id := range ids {
+		events, err := s.ListStageEvents(id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = events
+	}
+	return out, nil
+}
+
 func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	if f.Page < 1 {
 		f.Page = 1
@@ -255,7 +345,7 @@ func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	}
 
 	query := fmt.Sprintf(
-		`SELECT %s, %s, story, phone, email, contact_name, status, notes, created_at, updated_at, short_id, state, city
+		`SELECT %s, %s, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
 		 FROM help_requests WHERE %s ORDER BY %s LIMIT ? OFFSET ?`,
 		idExpr, userExpr, whereSQL, order,
 	)
@@ -317,13 +407,16 @@ func scanHelpRequest(row scanner) (*HelpRequest, error) {
 	var r HelpRequest
 	var created, updated any
 	if err := row.Scan(
-		&r.ID, &r.UserID, &r.Story, &r.Phone, &r.Email, &r.ContactName, &r.Status, &r.Notes,
+		&r.ID, &r.UserID, &r.Story, &r.Phone, &r.Email, &r.ContactName, &r.Status, &r.Stage, &r.Notes,
 		&created, &updated, &r.ShortID, &r.State, &r.City,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
+	}
+	if strings.TrimSpace(r.Stage) == "" {
+		r.Stage = "received"
 	}
 	ct, err := coerceTime(created)
 	if err != nil {
