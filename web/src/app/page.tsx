@@ -22,7 +22,7 @@ export default function LandingPage() {
             {t("headline")}
           </h1>
           <div className="mx-auto my-4 h-px w-20 bg-[var(--line)] sm:my-5 sm:w-24" />
-          <p className="mx-auto max-w-2xl text-sm leading-7 text-[var(--muted)] sm:text-lg">
+          <p className="mx-auto max-w-2xl text-sm leading-7 text-[var(--muted)] sm:text-base sm:leading-8">
             {t("subhead")}
           </p>
         </div>
@@ -45,9 +45,14 @@ export default function LandingPage() {
               <h2 className="text-xl font-bold text-[var(--navy)] sm:text-2xl">{t("needHelp")}</h2>
               <p className="mt-2 text-sm text-[var(--muted)] sm:text-base">{t("needHelpHint")}</p>
             </div>
-            <Link href={helpHref} className="btn-primary w-full sm:w-auto sm:self-start">
-              {t("needHelpCta")} →
-            </Link>
+            <div className="flex flex-col gap-2 sm:self-start">
+              <Link href={helpHref} className="btn-primary w-full sm:w-auto">
+                {t("needHelpCta")} →
+              </Link>
+              <p className="text-center text-xs leading-5 text-[var(--muted)] sm:text-left sm:text-sm">
+                {t("emergencyNote")}
+              </p>
+            </div>
           </div>
         </div>
       </section>
