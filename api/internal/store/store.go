@@ -118,6 +118,13 @@ func (s *Store) Driver() string {
 	return s.driver
 }
 
+// Ping reads feature_requests. /health/ready uses it to prove the migrated
+// schema is reachable (Neon when DATABASE_URL is set).
+func (s *Store) Ping() error {
+	var n int
+	return s.db.QueryRow(`SELECT COUNT(*) FROM feature_requests`).Scan(&n)
+}
+
 func (s *Store) CreateUser(u *User) error {
 	_, err := s.db.Exec(s.rebind(
 		`INSERT INTO users (id, name, email, phone, wechat_openid, auth_provider, password_hash, is_volunteer, created_at)
