@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { api, friendlyApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import type { User } from "@/lib/types";
 
 type Mode = "login" | "register";
 type Method = "email" | "phone" | "google";
@@ -44,6 +45,8 @@ const DEMO_LOGIN_ALIASES: Record<string, string> = {
   user: "user@jiecai.test",
 };
 
+const VOLUNTEER_WORKBENCH = "/volunteer/dashboard";
+
 function resolveLoginEmail(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed.includes("@")) {
@@ -52,10 +55,26 @@ function resolveLoginEmail(raw: string): string {
   return trimmed;
 }
 
+/** Same-origin relative path only (blocks //evil, schemes, backslashes). */
+function isSafeNextPath(path: string | null): path is string {
+  if (!path) return false;
+  if (!path.startsWith("/")) return false;
+  if (path.startsWith("//")) return false;
+  if (path.includes("://") || path.includes("\\")) return false;
+  return true;
+}
+
+/** Prefer safe ?next=; else volunteer workbench when eligible; else home. */
+function resolvePostLoginDestination(nextParam: string | null, user: User): string {
+  if (isSafeNextPath(nextParam)) return nextParam;
+  if (user.isVolunteer) return VOLUNTEER_WORKBENCH;
+  return "/";
+}
+
 function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
+  const nextParam = searchParams.get("next");
   const { setSession, refresh } = useAuth();
   const { t } = useI18n();
   const [mode, setMode] = useState<Mode>("login");
@@ -67,12 +86,32 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function fillTestAccount(account: (typeof TEST_ACCOUNTS)[number]) {
+  async function finishAuth(res: { token: string; user: User }) {
+    setSession(res.token, res.user);
+    await refresh();
+    router.push(resolvePostLoginDestination(nextParam, res.user));
+  }
+
+  /** Fill fields and immediately login (demo one-click). */
+  async function loginDemoAccount(account: (typeof TEST_ACCOUNTS)[number]) {
+    if (submitting) return;
     setMode("login");
     setMethod("email");
     setEmail(account.identifier);
     setPassword(account.password);
     setError("");
+    setSubmitting(true);
+    try {
+      const res = await api.login({
+        email: resolveLoginEmail(account.identifier),
+        password: account.password,
+      });
+      await finishAuth(res);
+    } catch (err) {
+      setError(friendlyApiError(err, "登录失败"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const methods = useMemo(
@@ -101,9 +140,7 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
           name: name.trim() || "Google 用户",
           email: googleEmail,
         });
-        setSession(res.token, res.user);
-        await refresh();
-        router.push(next);
+        await finishAuth(res);
         return;
       }
 
@@ -126,9 +163,7 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
               phone: payload.phone,
               password,
             });
-      setSession(res.token, res.user);
-      await refresh();
-      router.push(next);
+      await finishAuth(res);
     } catch (err) {
       setError(friendlyApiError(err, "登录失败"));
     } finally {
@@ -160,8 +195,9 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
               </div>
               <button
                 type="button"
-                className="shrink-0 rounded-lg border-2 border-[#b45309] bg-[#fbbf24] px-3 py-2 text-sm font-bold text-[#7f1d1d] hover:bg-[#f59e0b]"
-                onClick={() => fillTestAccount(account)}
+                className="shrink-0 rounded-lg border-2 border-[#b45309] bg-[#fbbf24] px-3 py-2 text-sm font-bold text-[#7f1d1d] hover:bg-[#f59e0b] disabled:opacity-60"
+                disabled={submitting}
+                onClick={() => void loginDemoAccount(account)}
               >
                 {t("testAccountsFill")}
               </button>
