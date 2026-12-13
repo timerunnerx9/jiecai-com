@@ -15,24 +15,29 @@ export function SiteHeader() {
   const { t, locale, availableLocales, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
 
-  // Public recruitment stays at /volunteers; signed-in users go to signup/workspace.
-  const volunteerHref = user
-    ? user.isVolunteer
-      ? "/volunteer/dashboard"
-      : "/volunteer"
-    : "/volunteers";
+  // Hamburger below xl (prior EN overlap fix). Volunteers add a workspace item, so they
+  // keep the hamburger at every width. EN desktop bar omits FAQ/privacy/profile (footer + avatar).
+  const showWorkspace = Boolean(user?.isVolunteer);
+  const desktopNav = showWorkspace ? "hidden" : "xl:flex";
+  const untilDesktop = showWorkspace ? "" : "xl:hidden";
 
   const nav = [
     { href: "/", label: t("navHome"), active: pathname === "/" },
     { href: "/about", label: t("navAbout"), active: pathname === "/about" },
     {
-      href: volunteerHref,
+      href: "/volunteers",
       label: t("navVolunteer"),
-      active:
-        pathname === "/volunteers" ||
-        pathname === "/volunteer" ||
-        pathname.startsWith("/volunteer/"),
+      active: pathname === "/volunteers",
     },
+    ...(showWorkspace
+      ? [
+          {
+            href: "/volunteer/dashboard",
+            label: t("navVolunteerWorkspace"),
+            active: pathname === "/volunteer" || pathname.startsWith("/volunteer/"),
+          },
+        ]
+      : []),
     ...(user
       ? [{ href: "/help/mine", label: t("navMyHelp"), active: pathname === "/help/mine" }]
       : []),
@@ -52,6 +57,17 @@ export function SiteHeader() {
     { href: "/privacy", label: t("navPrivacy"), active: pathname === "/privacy" },
   ];
 
+  const barNav =
+    locale === "en"
+      ? nav.filter(
+          (item) =>
+            item.href !== "/faq" &&
+            item.href !== "/privacy" &&
+            item.href !== "/profile" &&
+            !item.href.startsWith("/admin"),
+        )
+      : nav;
+
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -70,7 +86,11 @@ export function SiteHeader() {
       <label
         className={`inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm text-[var(--navy)] ${className}`}
       >
-        <span className={`text-[var(--muted)] ${compact && locale === "en" ? "hidden xl:inline" : ""}`}>
+        <span
+          className={`text-[var(--muted)] ${
+            compact && locale === "en" ? "hidden xl:inline" : ""
+          }`}
+        >
           {t("language")}
         </span>
         <select
@@ -114,8 +134,8 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <nav className="hidden min-w-0 shrink items-center gap-2.5 xl:flex xl:gap-4">
-          {nav.map((item) => (
+        <nav className={`hidden min-w-0 shrink items-center gap-2.5 xl:gap-4 ${desktopNav}`}>
+          {barNav.map((item) => (
             <Link
               key={`${item.label}-${item.href}`}
               href={item.href}
@@ -127,7 +147,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+        <div className={`hidden shrink-0 items-center gap-2 ${desktopNav}`}>
           <LanguageSelect compact />
           <Link
             href="/memorial"
@@ -162,7 +182,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] xl:hidden"
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] ${untilDesktop}`}
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "关闭菜单" : "打开菜单"}
@@ -184,7 +204,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <div id="mobile-nav" className="border-t border-[var(--line)] bg-white xl:hidden">
+        <div id="mobile-nav" className={`border-t border-[var(--line)] bg-white ${untilDesktop}`}>
           <nav className="shell flex flex-col gap-1 py-3">
             {nav.map((item) => (
               <Link
