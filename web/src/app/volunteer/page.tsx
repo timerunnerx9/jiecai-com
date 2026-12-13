@@ -24,7 +24,7 @@ export default function VolunteerPage() {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace("/");
+      router.replace("/login?next=/volunteer");
     }
   }, [loading, user, router]);
 
