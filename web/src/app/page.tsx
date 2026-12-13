@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { useI18n } from "@/lib/i18n";
 
 export default function LandingPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const volunteerHref = "/volunteers";
   const helpHref = "/help";
@@ -18,8 +18,14 @@ export default function LandingPage() {
       <SiteHeader />
 
       <section className="shell flex flex-1 flex-col justify-center gap-8 py-10 sm:gap-10 sm:py-14">
-        <div className="rise mx-auto max-w-3xl text-center">
-          <h1 className="brand text-[2rem] leading-tight sm:text-5xl md:text-[3.25rem]">
+        <div className="rise mx-auto w-full text-center">
+          <h1
+            className={
+              locale === "zh"
+                ? "brand mx-auto max-w-full whitespace-nowrap text-[clamp(1.05rem,5.5vw,3.25rem)] leading-tight"
+                : "brand mx-auto max-w-3xl text-[clamp(1.25rem,4.2vw,3.25rem)] leading-tight"
+            }
+          >
             {t("headline")}
           </h1>
           <div className="mx-auto my-4 h-px w-20 bg-[var(--line)] sm:my-5 sm:w-24" />
