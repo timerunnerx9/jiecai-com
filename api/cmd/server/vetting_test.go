@@ -14,7 +14,7 @@ import (
 
 func TestVolunteerEndpointGating(t *testing.T) {
 	t.Setenv("JIECAI_JWT_SECRET", "test-secret")
-	t.Setenv("JIECAI_ADMIN_EMAILS", "Admin@Example.com")
+	t.Setenv("JIECAI_ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("JIECAI_CORS_ORIGINS", "http://localhost:3000")
 	t.Setenv("DATABASE_URL", "")
 
