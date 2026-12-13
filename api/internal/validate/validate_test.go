@@ -12,12 +12,14 @@ func TestPassword(t *testing.T) {
 		pw      string
 		wantErr error
 	}{
-		{name: "ok min length", pw: "123456"},
+		{name: "ok min length", pw: "12345678"},
 		{name: "ok longer", pw: "password123"},
+		{name: "too short 6", pw: "123456", wantErr: ErrPasswordTooShort},
+		{name: "too short 7", pw: "1234567", wantErr: ErrPasswordTooShort},
 		{name: "too short", pw: "12345", wantErr: ErrPasswordTooShort},
 		{name: "empty", pw: "", wantErr: ErrPasswordTooShort},
-		{name: "unicode counted", pw: "密码一二三", wantErr: ErrPasswordTooShort},
-		{name: "unicode ok", pw: "密码一二三四"},
+		{name: "unicode counted", pw: "密码一二三四", wantErr: ErrPasswordTooShort},
+		{name: "unicode ok", pw: "密码一二三四五六"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

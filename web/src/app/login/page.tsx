@@ -215,10 +215,10 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
                 className="field"
                 type="password"
                 required
-                minLength={6}
+                minLength={mode === "register" ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="至少 6 位"
+                placeholder={mode === "register" ? "至少 8 位" : "密码"}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
               />
             </label>
@@ -241,9 +241,11 @@ function LoginForm({ demoAuthEnabled }: { demoAuthEnabled: boolean }) {
           </button>
         </form>
 
-        <p className="text-center text-sm text-[var(--muted)]">
-          志愿者测试账号：volunteer@jiecai.test / password123
-        </p>
+        {process.env.NEXT_PUBLIC_SHOW_DEMO_LOGIN === "1" ? (
+          <p className="text-center text-sm text-[var(--muted)]">
+            演示账号：volunteer@jiecai.test / password123
+          </p>
+        ) : null}
       </div>
     </div>
   );
