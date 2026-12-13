@@ -91,7 +91,7 @@ export default function VolunteerPage() {
           </Link>
           <h1 className="brand text-3xl sm:text-4xl">志愿者注册</h1>
           <p className="text-sm text-[var(--muted)] sm:text-base">
-            请选择你主要协助的州，方便按地区匹配求助。完成后即可进入互助工作台。
+            请选择你主要协助的州，方便按地区匹配求助。提交后需管理员审核通过，方可查看求助信息。
           </p>
         </div>
 

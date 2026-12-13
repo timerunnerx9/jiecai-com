@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS volunteers (
   city TEXT NOT NULL DEFAULT '',
   languages TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT ''
 );
@@ -159,6 +160,7 @@ CREATE TABLE IF NOT EXISTS feature_requests (
 	if _, err := s.db.Exec(`
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(lower(email)) WHERE email != '';
 CREATE INDEX IF NOT EXISTS idx_volunteers_state ON volunteers(state);
+CREATE INDEX IF NOT EXISTS idx_volunteers_status ON volunteers(status);
 CREATE INDEX IF NOT EXISTS idx_help_requests_created ON help_requests(created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_help_requests_short ON help_requests(short_id) WHERE short_id != '';
 CREATE INDEX IF NOT EXISTS idx_request_notes_req ON request_notes(help_request_id, created_at DESC);
@@ -173,15 +175,18 @@ CREATE INDEX IF NOT EXISTS idx_feature_requests_created ON feature_requests(crea
 func (s *Store) ensureSQLiteColumns() error {
 	adds := []struct {
 		table, column, ddl string
+		onAdd              string
 	}{
-		{"volunteers", "state", `ALTER TABLE volunteers ADD COLUMN state TEXT NOT NULL DEFAULT ''`},
-		{"volunteers", "updated_at", `ALTER TABLE volunteers ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`},
-		{"help_requests", "short_id", `ALTER TABLE help_requests ADD COLUMN short_id TEXT NOT NULL DEFAULT ''`},
-		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`},
-		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`},
-		{"users", "wechat_openid", `ALTER TABLE users ADD COLUMN wechat_openid TEXT NOT NULL DEFAULT ''`},
-		{"users", "locale", `ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'`},
-		{"users", "updated_at", `ALTER TABLE users ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`},
+		{"volunteers", "state", `ALTER TABLE volunteers ADD COLUMN state TEXT NOT NULL DEFAULT ''`, ""},
+		{"volunteers", "updated_at", `ALTER TABLE volunteers ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`, ""},
+		{"volunteers", "status", `ALTER TABLE volunteers ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'`,
+			`UPDATE volunteers SET status = 'approved'`},
+		{"help_requests", "short_id", `ALTER TABLE help_requests ADD COLUMN short_id TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "state", `ALTER TABLE help_requests ADD COLUMN state TEXT NOT NULL DEFAULT ''`, ""},
+		{"help_requests", "city", `ALTER TABLE help_requests ADD COLUMN city TEXT NOT NULL DEFAULT ''`, ""},
+		{"users", "wechat_openid", `ALTER TABLE users ADD COLUMN wechat_openid TEXT NOT NULL DEFAULT ''`, ""},
+		{"users", "locale", `ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'`, ""},
+		{"users", "updated_at", `ALTER TABLE users ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`, ""},
 	}
 	for _, a := range adds {
 		var count int
@@ -192,6 +197,11 @@ func (s *Store) ensureSQLiteColumns() error {
 		if count == 0 {
 			if _, err := s.db.Exec(a.ddl); err != nil {
 				return err
+			}
+			if a.onAdd != "" {
+				if _, err := s.db.Exec(a.onAdd); err != nil {
+					return err
+				}
 			}
 		}
 	}

@@ -1,3 +1,5 @@
+export type VolunteerStatus = "pending" | "approved" | "rejected" | "";
+
 export type User = {
   id: string;
   name: string;
@@ -8,6 +10,8 @@ export type User = {
   locale?: string;
   createdAt?: string;
   updatedAt?: string;
+  volunteerStatus?: VolunteerStatus;
+  isAdmin?: boolean;
 };
 
 export type RequestNote = {
@@ -66,7 +70,9 @@ export type Volunteer = {
   city?: string;
   languages?: string;
   bio?: string;
+  status?: VolunteerStatus | string;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type FeatureRequest = {
