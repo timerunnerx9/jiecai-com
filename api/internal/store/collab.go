@@ -27,6 +27,7 @@ type HelpListFilter struct {
 	Query    string
 	Status   string
 	State    string
+	UserID   string // when set, only requests owned by this user
 	Sort     string // newest | oldest | status
 	Page     int
 	PageSize int
@@ -186,6 +187,10 @@ func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	if state := strings.ToUpper(strings.TrimSpace(f.State)); state != "" && state != "ALL" {
 		where = append(where, `state = ?`)
 		args = append(args, state)
+	}
+	if uid := strings.TrimSpace(f.UserID); uid != "" {
+		where = append(where, `user_id = ?`)
+		args = append(args, uid)
 	}
 	whereSQL := strings.Join(where, " AND ")
 

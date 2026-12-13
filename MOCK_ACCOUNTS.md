@@ -19,6 +19,7 @@ Other accounts created by `-mock` use unusable random bcrypt hashes (not for log
 3. Sign in with **email** using a row above.
 4. Volunteer path: home → 我是志愿者 → 互助工作台 (mock help requests already seeded).
 5. Help path does **not** need login: home → 我需要帮助.
+6. Requester lookup: login as `user@jiecai.test`, submit help while logged in → header **我的求助** (`/help/mine`) or `GET /api/me/help-requests`.
 
 ## Seed sample help requests
 

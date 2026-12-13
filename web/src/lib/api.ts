@@ -79,6 +79,13 @@ export const api = {
   me(token: string) {
     return request<{ user: User }>("/me", {}, token);
   },
+  listMyHelp(token: string, params: { page?: number; pageSize?: number } = {}) {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs}` : "";
+    return request<HelpListResult>(`/me/help-requests${suffix}`, {}, token);
+  },
   createHelp(
     body: {
       story: string;

@@ -106,6 +106,20 @@ func (s *Service) List(f store.HelpListFilter) (*store.HelpListResult, error) {
 	return res, nil
 }
 
+// ListMine returns help requests created by the given user (requester lookup).
+func (s *Service) ListMine(userID string, page, pageSize int) (*store.HelpListResult, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return &store.HelpListResult{Items: []store.HelpRequest{}, Total: 0, Page: 1, Pages: 1}, nil
+	}
+	return s.List(store.HelpListFilter{
+		UserID:   userID,
+		Sort:     "newest",
+		Page:     page,
+		PageSize: pageSize,
+	})
+}
+
 func (s *Service) GetDetail(id string) (*Detail, error) {
 	r, err := s.store.GetHelpRequest(id)
 	if err != nil {
