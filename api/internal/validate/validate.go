@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	MinPassword = 6
+	MinPassword = 8
 	MaxName     = 100
 	MaxPhone    = 40
 	MaxCity     = 100

@@ -873,7 +873,7 @@ func mapAuthError(w http.ResponseWriter, err error) {
 	case errors.Is(err, auth.ErrPasswordRequired):
 		writeError(w, http.StatusBadRequest, "请填写密码")
 	case errors.Is(err, validate.ErrPasswordTooShort):
-		writeError(w, http.StatusBadRequest, "密码至少 6 位")
+		writeError(w, http.StatusBadRequest, "密码至少 8 位")
 	case errors.Is(err, validate.ErrInvalidEmail), errors.Is(err, validate.ErrEmailTooLong):
 		writeError(w, http.StatusBadRequest, "邮箱格式不正确")
 	case errors.Is(err, validate.ErrPhoneTooLong):
@@ -887,7 +887,7 @@ func mapAuthError(w http.ResponseWriter, err error) {
 	case errors.Is(err, auth.ErrInvalidLocale):
 		writeError(w, http.StatusBadRequest, "不支持的语言")
 	case errors.Is(err, auth.ErrWeakPassword):
-		writeError(w, http.StatusBadRequest, "新密码至少 6 位")
+		writeError(w, http.StatusBadRequest, "新密码至少 8 位")
 	case errors.Is(err, auth.ErrPasswordNotAllowed):
 		writeError(w, http.StatusBadRequest, "当前登录方式不支持修改密码")
 	case errors.Is(err, auth.ErrConflict):

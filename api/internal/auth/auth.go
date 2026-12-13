@@ -432,18 +432,18 @@ type ChangePasswordInput struct {
 }
 
 func (s *Service) ChangePassword(userID string, in ChangePasswordInput) error {
+	if strings.TrimSpace(in.CurrentPassword) == "" || strings.TrimSpace(in.NewPassword) == "" {
+		return ErrPasswordRequired
+	}
+	if err := validate.Password(in.NewPassword); err != nil {
+		return err
+	}
 	u, err := s.store.GetUserByID(userID)
 	if err != nil {
 		return err
 	}
 	if u.AuthProvider != "password" || strings.TrimSpace(u.PasswordHash) == "" {
 		return ErrPasswordNotAllowed
-	}
-	if strings.TrimSpace(in.CurrentPassword) == "" || strings.TrimSpace(in.NewPassword) == "" {
-		return ErrPasswordRequired
-	}
-	if len([]rune(strings.TrimSpace(in.NewPassword))) < 6 {
-		return ErrWeakPassword
 	}
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.CurrentPassword)) != nil {
 		return ErrInvalidCredentials
