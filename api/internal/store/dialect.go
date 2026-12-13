@@ -18,6 +18,16 @@ func (s *Store) timeArg(t time.Time) any {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
+func (s *Store) timeArgPtr(t *time.Time) any {
+	if t == nil || t.IsZero() {
+		if s.driver == driverSQLite {
+			return ""
+		}
+		return nil
+	}
+	return s.timeArg(*t)
+}
+
 func (s *Store) rebind(query string) string {
 	if s.driver != driverPostgres {
 		return query

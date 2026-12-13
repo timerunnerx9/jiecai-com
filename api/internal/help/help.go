@@ -12,13 +12,17 @@ import (
 )
 
 var (
-	ErrStoryRequired   = errors.New("story required")
-	ErrPhoneRequired   = errors.New("phone required")
-	ErrInvalidStatus   = errors.New("invalid status")
-	ErrInvalidStage    = errors.New("invalid stage")
-	ErrNoteRequired    = errors.New("note required")
-	ErrNotAssignee     = errors.New("not an assignee")
-	ErrNotVolunteer    = errors.New("not a volunteer")
+	ErrStoryRequired           = errors.New("story required")
+	ErrPhoneRequired           = errors.New("phone required")
+	ErrInvalidStatus           = errors.New("invalid status")
+	ErrInvalidStage            = errors.New("invalid stage")
+	ErrNoteRequired            = errors.New("note required")
+	ErrNotAssignee             = errors.New("not an assignee")
+	ErrNotVolunteer            = errors.New("not a volunteer")
+	ErrConsentRequired         = errors.New("consent required")
+	ErrSubmitterRoleRequired   = errors.New("submitter role required")
+	ErrFilingNoteRequired      = errors.New("filing confirmation note required")
+	ErrConfidentialityRequired = errors.New("confidentiality agreement required")
 )
 
 var allowedStatuses = map[string]bool{
@@ -39,12 +43,16 @@ func NewService(s *store.Store) *Service {
 }
 
 type CreateInput struct {
-	Story       string `json:"story"`
-	Phone       string `json:"phone"`
-	Email       string `json:"email"`
-	ContactName string `json:"contactName"`
-	State       string `json:"state"`
-	City        string `json:"city"`
+	Story          string `json:"story"`
+	Phone          string `json:"phone"`
+	Email          string `json:"email"`
+	ContactName    string `json:"contactName"`
+	State          string `json:"state"`
+	City           string `json:"city"`
+	ConsentAge     bool   `json:"consentAge"`
+	ConsentContact bool   `json:"consentContact"`
+	ConsentTruth   bool   `json:"consentTruth"`
+	SubmitterRole  string `json:"submitterRole"`
 }
 
 type Detail struct {
@@ -89,6 +97,13 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 	if phone == "" {
 		return nil, ErrPhoneRequired
 	}
+	if !in.ConsentAge || !in.ConsentContact || !in.ConsentTruth {
+		return nil, ErrConsentRequired
+	}
+	role := strings.ToLower(strings.TrimSpace(in.SubmitterRole))
+	if role != "self" && role != "authorized" {
+		return nil, ErrSubmitterRoleRequired
+	}
 	if err := validate.Phone(phone); err != nil {
 		return nil, err
 	}
@@ -107,20 +122,25 @@ func (s *Service) Create(userID string, in CreateInput) (*store.HelpRequest, err
 
 	now := time.Now().UTC()
 	id := uuid.NewString()
+	consentAt := now
 	r := &store.HelpRequest{
-		ID:          id,
-		ShortID:     store.ShortIDFromUUID(id),
-		UserID:      userID,
-		Story:       story,
-		Phone:       phone,
-		Email:       email,
-		ContactName: contactName,
-		State:       state,
-		City:        city,
-		Status:      "new",
-		Stage:       "received",
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		ID:               id,
+		ShortID:          store.ShortIDFromUUID(id),
+		UserID:           userID,
+		Story:            story,
+		Phone:            phone,
+		Email:            email,
+		ContactName:      contactName,
+		State:            state,
+		City:             city,
+		Status:           "new",
+		Stage:            "received",
+		ConsentAgeAt:     &consentAt,
+		ConsentContactAt: &consentAt,
+		ConsentTruthAt:   &consentAt,
+		SubmitterRole:    role,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	if err := s.store.CreateHelpRequest(r); err != nil {
 		return nil, err
@@ -219,7 +239,7 @@ type UpdateInput struct {
 	Status string `json:"status"`
 }
 
-func (s *Service) UpdateStatus(id string, in UpdateInput) (*Detail, error) {
+func (s *Service) UpdateStatus(id, volunteerUserID string, in UpdateInput, isAdmin bool) (*Detail, error) {
 	status := strings.TrimSpace(in.Status)
 	if status == "" || !allowedStatuses[status] {
 		return nil, ErrInvalidStatus
@@ -228,6 +248,15 @@ func (s *Service) UpdateStatus(id string, in UpdateInput) (*Detail, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !isAdmin {
+		ok, err := s.store.IsParticipant(r.ID, volunteerUserID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, ErrNotAssignee
+		}
+	}
 	if err := s.store.UpdateHelpRequestStatus(r.ID, status); err != nil {
 		return nil, err
 	}
@@ -235,11 +264,13 @@ func (s *Service) UpdateStatus(id string, in UpdateInput) (*Detail, error) {
 }
 
 type StageInput struct {
-	Stage string `json:"stage"`
+	Stage              string `json:"stage"`
+	ConfirmationNote   string `json:"confirmationNote"`
+	PoliceReportNumber string `json:"policeReportNumber"`
 }
 
-// UpdateStage moves the progress stage. Caller must be an assigned volunteer.
-func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in StageInput) (*Detail, error) {
+// UpdateStage moves the progress stage. Caller must be an assigned volunteer or admin.
+func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in StageInput, isAdmin bool) (*Detail, error) {
 	stage := strings.TrimSpace(in.Stage)
 	if stage == "" || !allowedStages[stage] {
 		return nil, ErrInvalidStage
@@ -252,12 +283,14 @@ func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in Stag
 	if err != nil {
 		return nil, err
 	}
-	ok, err := s.store.IsParticipant(r.ID, volunteerUserID)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, ErrNotAssignee
+	if !isAdmin {
+		ok, err := s.store.IsParticipant(r.ID, volunteerUserID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, ErrNotAssignee
+		}
 	}
 	from := r.Stage
 	if strings.TrimSpace(from) == "" {
@@ -265,6 +298,11 @@ func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in Stag
 	}
 	if from == stage {
 		return s.GetDetail(r.ID)
+	}
+	note := strings.TrimSpace(in.ConfirmationNote)
+	reportNo := strings.TrimSpace(in.PoliceReportNumber)
+	if stage == "filed_police" && from != "filed_police" && note == "" {
+		return nil, ErrFilingNoteRequired
 	}
 	if err := s.store.UpdateHelpRequestStage(r.ID, stage); err != nil {
 		return nil, err
@@ -274,13 +312,15 @@ func (s *Service) UpdateStage(id, volunteerUserID, volunteerName string, in Stag
 		name = "志愿者"
 	}
 	if err := s.store.CreateStageEvent(&store.StageEvent{
-		ID:              uuid.NewString(),
-		HelpRequestID:   r.ID,
-		FromStage:       from,
-		ToStage:         stage,
-		ChangedByUserID: volunteerUserID,
-		ChangedByName:   name,
-		CreatedAt:       time.Now().UTC(),
+		ID:                 uuid.NewString(),
+		HelpRequestID:      r.ID,
+		FromStage:          from,
+		ToStage:            stage,
+		ChangedByUserID:    volunteerUserID,
+		ChangedByName:      name,
+		Note:               note,
+		PoliceReportNumber: reportNo,
+		CreatedAt:          time.Now().UTC(),
 	}); err != nil {
 		return nil, err
 	}

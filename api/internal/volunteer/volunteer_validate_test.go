@@ -56,6 +56,14 @@ func TestSignupValidation(t *testing.T) {
 			in:      SignupInput{FullName: "A", Phone: "555", State: "CA", City: strings.Repeat("市", validate.MaxCity+1)},
 			wantErr: validate.ErrCityTooLong,
 		},
+		{
+			name: "confidentiality required",
+			in: SignupInput{
+				FullName: "A", Phone: "555", State: "CA",
+				VolunteerLanguages: []string{"zh"}, VolunteerDialects: []string{"mandarin"},
+			},
+			wantErr: ErrConfidentialityRequired,
+		},
 	}
 
 	for _, tt := range tests {

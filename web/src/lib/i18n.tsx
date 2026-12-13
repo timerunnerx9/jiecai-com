@@ -20,7 +20,7 @@ const messages = {
     partnerTagline: "让我们的声音被听见",
     headline: "用中文说清楚，志愿者协助你报警",
     subhead:
-      "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助完成正式报警和求助。我们力求简单、易用，让语言不再成为障碍。",
+      "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助报警和求助。报案由你本人提交或签字。我们力求简单、易用，让语言不再成为障碍。",
     volunteer: "我是志愿者",
     volunteerHint: "我想提供帮助，一起传递善意",
     volunteerCta: "加入志愿者",
@@ -70,6 +70,8 @@ const messages = {
     safety: "安全承诺",
     disclaimer:
       "免责声明：本平台由志愿者提供协助，帮助您用中文整理情况并联系正规报警流程。我们不保证一定能成功立案或获得警方受理，也不替代当地紧急救援与官方执法部门。",
+    legalDisclaimerShort:
+      "本站不是执法机关，也不是律师事务所；志愿者不提供法律或移民意见。紧急情况请拨 911。",
     profileVolunteerLanguages: "志愿者语言能力",
     profileVolunteerLanguagesHint: "选择你可协助的语言与方言，方便按语言匹配求助。",
     profileNotVolunteer: "完成志愿者注册后，可在此编辑语言能力。",
@@ -95,7 +97,31 @@ const messages = {
     stageReceived: "收到请求",
     stageCallbackConfirm: "回拨确认",
     stageGatheringInfo: "收集信息",
-    stageFiledPolice: "提交警局",
+    stageFiledPolice: "受害人已报案（志愿者协助）",
+    stageFiledPoliceConfirmTitle: "确认：报案由受害人本人提交或签字",
+    stageFiledPoliceConfirmHint: "请确认受害人本人已向警方报案或签字。志愿者只协助翻译和整理材料，不能代为报案。",
+    stageFiledPoliceConfirmNote: "确认说明（必填）",
+    stageFiledPoliceReportNo: "警方报案编号（可选）",
+    stageFiledPoliceConfirmSubmit: "确认并更新进度",
+    piiMaskedHint: "加入协作后可查看完整电话、邮箱与陈述",
+    piiJoinForFull: "完整联系方式仅对已加入的志愿者可见",
+    confidentialityTitle: "志愿者保密协议",
+    confidentialityLead: "查看求助者个人信息前，请阅读并同意：",
+    confidentialityItems:
+      "保密；只通过本平台沟通；不冒充警察或律师；不提供法律或移民意见；不收钱或礼物；不承诺结果；不替受害人签名；通话前告知并征得同意。",
+    confidentialityAccept: "我已阅读并同意保密协议",
+    confidentialityContinue: "同意并继续",
+    consentAge: "我年满18岁，已阅读隐私政策和服务条款",
+    consentContact: "我同意志愿者联系我，并在我知情同意下协助我向警方或其他机构报案",
+    consentTruth: "我提交的信息据我所知真实，我知道故意虚假报案是违法的",
+    submitterSelf: "我是受害人本人",
+    submitterAuthorized: "我已获得受害人本人授权",
+    helpSuccessAssist: "我们不会代替你报案。报案由你本人提交或签字，志愿者协助翻译和整理材料。",
+    helpNypdInterpreter: "向 NYPD 报案时，你可以要求免费中文口译。",
+    faqFileForMeQ: "能不能替我报案？",
+    faqFileForMeA: "不能。我们不会代替你报案。报案由你本人提交或签字，志愿者协助翻译和整理材料。向 NYPD 报案时，你可以要求免费中文口译。",
+    legalBetaBanner: "Beta 版本，正式上线前将由律师审阅",
+    volunteersStep3: "帮你准备材料、翻译并陪你完成报警，由你本人提交或签字",
     stageUnderInvestigation: "案件调查",
     stageFollowUp: "后续跟进",
     statusResolved: "已完成",
@@ -113,7 +139,7 @@ const messages = {
     partnerTagline: "Let our voices be heard",
     headline: "Explain clearly in Chinese — volunteers help you report to police",
     subhead:
-      "This platform aims to help Chinese speakers in the U.S. describe what they have experienced in Chinese, with volunteers assisting them in completing formal police reports and seeking help. We strive to keep it simple and easy to use, so that language is no longer a barrier.",
+      "This platform aims to help Chinese speakers in the U.S. describe what they have experienced in Chinese, with volunteers helping them report to police and seek help. You file or sign the report yourself. We strive to keep it simple and easy to use, so that language is no longer a barrier.",
     volunteer: "I am a volunteer",
     volunteerHint: "I want to help and pass on kindness",
     volunteerCta: "Join as a volunteer",
@@ -163,6 +189,8 @@ const messages = {
     safety: "Safety promise",
     disclaimer:
       "Disclaimer: This platform is volunteer-assisted. We help you describe the situation in Chinese and connect to formal police reporting. We do not guarantee a case will be filed or accepted, and we do not replace emergency services or official law enforcement.",
+    legalDisclaimerShort:
+      "This site is not a law-enforcement agency or a law firm. Volunteers do not give legal or immigration advice. In an emergency, call 911.",
     profileVolunteerLanguages: "Volunteer languages",
     profileVolunteerLanguagesHint:
       "Select languages and dialects you can assist with for matching help requests.",
@@ -189,7 +217,37 @@ const messages = {
     stageReceived: "Received",
     stageCallbackConfirm: "Callback & confirm",
     stageGatheringInfo: "Gathering info",
-    stageFiledPolice: "Filed with police",
+    stageFiledPolice: "Victim filed report (with volunteer help)",
+    stageFiledPoliceConfirmTitle: "Confirm: the victim filed or signed the report",
+    stageFiledPoliceConfirmHint:
+      "Confirm that the victim filed or signed the police report themselves. Volunteers only help with translation and materials; they cannot file on the victim’s behalf.",
+    stageFiledPoliceConfirmNote: "Confirmation note (required)",
+    stageFiledPoliceReportNo: "Police report number (optional)",
+    stageFiledPoliceConfirmSubmit: "Confirm and update stage",
+    piiMaskedHint: "Join the case to see full phone, email, and story",
+    piiJoinForFull: "Full contact details are visible only to volunteers who have joined",
+    confidentialityTitle: "Volunteer confidentiality agreement",
+    confidentialityLead: "Before viewing requester personal information, please read and agree:",
+    confidentialityItems:
+      "Keep information confidential; communicate only through this platform; do not impersonate police or lawyers; do not give legal or immigration advice; do not accept money or gifts; do not promise outcomes; do not sign for the victim; inform them and get consent before any call.",
+    confidentialityAccept: "I have read and agree to the confidentiality agreement",
+    confidentialityContinue: "Agree and continue",
+    consentAge: "I am 18+ and have read the Privacy Policy and Terms",
+    consentContact:
+      "I consent to volunteers contacting me and, with my informed consent, assisting me in reporting to police or other agencies",
+    consentTruth:
+      "The information I submit is true to the best of my knowledge. I understand that knowingly making a false report is illegal",
+    submitterSelf: "I am the victim",
+    submitterAuthorized: "I have the victim’s authorization",
+    helpSuccessAssist:
+      "We will not file a report for you. You submit or sign the report yourself; volunteers help with translation and organizing materials.",
+    helpNypdInterpreter: "When reporting to the NYPD, you can request a free Chinese interpreter.",
+    faqFileForMeQ: "Can you file a police report for me?",
+    faqFileForMeA:
+      "No. We will not file a report for you. You submit or sign the report yourself; volunteers help with translation and organizing materials. When reporting to the NYPD, you can request a free Chinese interpreter.",
+    legalBetaBanner: "Beta version — will be reviewed by an attorney before a full launch",
+    volunteersStep3:
+      "Help you prepare materials, translate, and accompany you to report to police; you submit or sign yourself",
     stageUnderInvestigation: "Under investigation",
     stageFollowUp: "Follow-up",
     statusResolved: "Resolved",

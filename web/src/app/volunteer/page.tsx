@@ -25,6 +25,7 @@ export default function VolunteerPage() {
   const [dialectOther, setDialectOther] = useState("");
   const [bio, setBio] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [confidentiality, setConfidentiality] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -52,6 +53,10 @@ export default function VolunteerPage() {
     setError("");
     if (!agreed) {
       setError("请先阅读并同意志愿者职责与限制");
+      return;
+    }
+    if (!confidentiality) {
+      setError(t("confidentialityAccept"));
       return;
     }
     if (!state) {
@@ -86,6 +91,7 @@ export default function VolunteerPage() {
         volunteerDialects: volunteerLanguages.includes("zh") ? volunteerDialects : [],
         dialectOther: volunteerDialects.includes("other") ? dialectOther.trim() : "",
         bio: bio.trim() || undefined,
+        acceptConfidentiality: true,
       });
       await refresh();
       router.push("/volunteer/dashboard");
@@ -212,12 +218,26 @@ export default function VolunteerPage() {
             </span>
           </label>
 
+          <label className="flex items-start gap-3 text-sm leading-6 text-[var(--navy)]">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+              checked={confidentiality}
+              onChange={(e) => setConfidentiality(e.target.checked)}
+              required
+            />
+            <span>
+              <span className="font-semibold">{t("confidentialityTitle")}：</span>
+              {t("confidentialityItems")}
+            </span>
+          </label>
+
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
 
           <button
             type="submit"
             className="btn-primary w-full sm:w-auto"
-            disabled={submitting || !agreed}
+            disabled={submitting || !agreed || !confidentiality}
           >
             {submitting ? "提交中…" : "成为志愿者"}
           </button>

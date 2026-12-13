@@ -34,49 +34,57 @@ const (
 )
 
 type Volunteer struct {
-	UserID             string    `json:"userId"`
-	FullName           string    `json:"fullName"`
-	Phone              string    `json:"phone"`
-	Email              string    `json:"email,omitempty"`
-	State              string    `json:"state,omitempty"`
-	City               string    `json:"city,omitempty"`
-	Languages          string    `json:"languages,omitempty"`
-	VolunteerLanguages []string  `json:"volunteerLanguages,omitempty"`
-	VolunteerDialects  []string  `json:"volunteerDialects,omitempty"`
-	DialectOther       string    `json:"dialectOther,omitempty"`
-	Bio                string    `json:"bio,omitempty"`
-	Status             string    `json:"status"`
-	CreatedAt          time.Time `json:"createdAt"`
-	UpdatedAt          time.Time `json:"updatedAt,omitempty"`
+	UserID                    string     `json:"userId"`
+	FullName                  string     `json:"fullName"`
+	Phone                     string     `json:"phone"`
+	Email                     string     `json:"email,omitempty"`
+	State                     string     `json:"state,omitempty"`
+	City                      string     `json:"city,omitempty"`
+	Languages                 string     `json:"languages,omitempty"`
+	VolunteerLanguages        []string   `json:"volunteerLanguages,omitempty"`
+	VolunteerDialects         []string   `json:"volunteerDialects,omitempty"`
+	DialectOther              string     `json:"dialectOther,omitempty"`
+	Bio                       string     `json:"bio,omitempty"`
+	Status                    string     `json:"status"`
+	ConfidentialityAcceptedAt *time.Time `json:"confidentialityAcceptedAt,omitempty"`
+	CreatedAt                 time.Time  `json:"createdAt"`
+	UpdatedAt                 time.Time  `json:"updatedAt,omitempty"`
 }
 
 type HelpRequest struct {
-	ID          string    `json:"id"`
-	ShortID     string    `json:"shortId,omitempty"`
-	UserID      string    `json:"userId,omitempty"`
-	Story       string    `json:"story"`
-	Phone       string    `json:"phone"`
-	Email       string    `json:"email,omitempty"`
-	ContactName string    `json:"contactName,omitempty"`
-	Status      string    `json:"status"`
-	Stage       string    `json:"stage"`
-	State       string    `json:"state,omitempty"`
-	City        string    `json:"city,omitempty"`
-	Notes       string    `json:"notes,omitempty"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-	DaysOpen    int       `json:"daysOpen"`
+	ID               string     `json:"id"`
+	ShortID          string     `json:"shortId,omitempty"`
+	UserID           string     `json:"userId,omitempty"`
+	Story            string     `json:"story"`
+	Phone            string     `json:"phone"`
+	Email            string     `json:"email,omitempty"`
+	ContactName      string     `json:"contactName,omitempty"`
+	Status           string     `json:"status"`
+	Stage            string     `json:"stage"`
+	State            string     `json:"state,omitempty"`
+	City             string     `json:"city,omitempty"`
+	Notes            string     `json:"notes,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
+	DaysOpen         int        `json:"daysOpen"`
+	ConsentAgeAt     *time.Time `json:"consentAgeAt,omitempty"`
+	ConsentContactAt *time.Time `json:"consentContactAt,omitempty"`
+	ConsentTruthAt   *time.Time `json:"consentTruthAt,omitempty"`
+	SubmitterRole    string     `json:"submitterRole,omitempty"`
+	PIIMasked        bool       `json:"piiMasked,omitempty"`
 }
 
 // StageEvent records a help-request stage change (who/when).
 type StageEvent struct {
-	ID              string    `json:"id"`
-	HelpRequestID   string    `json:"helpRequestId"`
-	FromStage       string    `json:"fromStage"`
-	ToStage         string    `json:"toStage"`
-	ChangedByUserID string    `json:"changedByUserId,omitempty"`
-	ChangedByName   string    `json:"changedByName,omitempty"`
-	CreatedAt       time.Time `json:"createdAt"`
+	ID                 string    `json:"id"`
+	HelpRequestID      string    `json:"helpRequestId"`
+	FromStage          string    `json:"fromStage"`
+	ToStage            string    `json:"toStage"`
+	ChangedByUserID    string    `json:"changedByUserId,omitempty"`
+	ChangedByName      string    `json:"changedByName,omitempty"`
+	Note               string    `json:"note,omitempty"`
+	PoliceReportNumber string    `json:"policeReportNumber,omitempty"`
+	CreatedAt          time.Time `json:"createdAt"`
 }
 
 type Store struct {
@@ -327,9 +335,9 @@ func (s *Store) UpsertVolunteer(v *Volunteer) error {
 		`INSERT INTO volunteers (
 		   user_id, full_name, phone, email, state, city, languages, bio,
 		   volunteer_languages, volunteer_dialects, dialect_other,
-		   status, created_at, updated_at
+		   status, confidentiality_accepted_at, created_at, updated_at
 		 )
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   full_name = excluded.full_name,
 		   phone = excluded.phone,
@@ -341,10 +349,11 @@ func (s *Store) UpsertVolunteer(v *Volunteer) error {
 		   volunteer_languages = excluded.volunteer_languages,
 		   volunteer_dialects = excluded.volunteer_dialects,
 		   dialect_other = excluded.dialect_other,
+		   confidentiality_accepted_at = COALESCE(volunteers.confidentiality_accepted_at, excluded.confidentiality_accepted_at),
 		   updated_at = excluded.updated_at`),
 		v.UserID, v.FullName, v.Phone, v.Email, v.State, v.City, v.Languages, v.Bio,
 		langsJSON, diasJSON, v.DialectOther,
-		v.Status, s.timeArg(v.CreatedAt), s.timeArg(v.UpdatedAt),
+		v.Status, s.timeArgPtr(v.ConfidentialityAcceptedAt), s.timeArg(v.CreatedAt), s.timeArg(v.UpdatedAt),
 	)
 	return err
 }
@@ -353,7 +362,7 @@ func (s *Store) GetVolunteer(userID string) (*Volunteer, error) {
 	row := s.db.QueryRow(s.rebind(
 		`SELECT user_id, full_name, phone, email, state, city, languages, bio,
 		        volunteer_languages, volunteer_dialects, dialect_other,
-		        status, created_at, updated_at
+		        status, confidentiality_accepted_at, created_at, updated_at
 		 FROM volunteers WHERE user_id = ?`),
 		userID,
 	)
@@ -394,13 +403,13 @@ func (s *Store) ListVolunteers(status string) ([]Volunteer, error) {
 		rows, err = s.db.Query(s.rebind(
 			`SELECT user_id, full_name, phone, email, state, city, languages, bio,
 			        volunteer_languages, volunteer_dialects, dialect_other,
-			        status, created_at, updated_at
+			        status, confidentiality_accepted_at, created_at, updated_at
 			 FROM volunteers ORDER BY created_at ASC`))
 	} else {
 		rows, err = s.db.Query(s.rebind(
 			`SELECT user_id, full_name, phone, email, state, city, languages, bio,
 			        volunteer_languages, volunteer_dialects, dialect_other,
-			        status, created_at, updated_at
+			        status, confidentiality_accepted_at, created_at, updated_at
 			 FROM volunteers WHERE status = ? ORDER BY created_at ASC`),
 			status,
 		)
@@ -423,12 +432,12 @@ func (s *Store) ListVolunteers(status string) ([]Volunteer, error) {
 
 func scanVolunteer(row scanner) (*Volunteer, error) {
 	var v Volunteer
-	var created, updated any
+	var created, updated, confAt any
 	var langsRaw, diasRaw string
 	if err := row.Scan(
 		&v.UserID, &v.FullName, &v.Phone, &v.Email, &v.State, &v.City, &v.Languages, &v.Bio,
 		&langsRaw, &diasRaw, &v.DialectOther,
-		&v.Status, &created, &updated,
+		&v.Status, &confAt, &created, &updated,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -456,9 +465,32 @@ func scanVolunteer(row scanner) (*Volunteer, error) {
 	if err != nil {
 		return nil, err
 	}
+	conf, err := coerceTimePtr(confAt)
+	if err != nil {
+		return nil, err
+	}
 	v.CreatedAt = ct
 	v.UpdatedAt = ut
+	v.ConfidentialityAcceptedAt = conf
 	return &v, nil
+}
+
+func (s *Store) SetConfidentialityAccepted(userID string, at time.Time) error {
+	res, err := s.db.Exec(s.rebind(
+		`UPDATE volunteers SET confidentiality_accepted_at = ?, updated_at = ? WHERE user_id = ?`),
+		s.timeArg(at), s.timeArg(time.Now().UTC()), userID,
+	)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *Store) CreateHelpRequest(r *HelpRequest) error {
@@ -473,9 +505,11 @@ func (s *Store) CreateHelpRequest(r *HelpRequest) error {
 			r.Stage = "received"
 		}
 		_, err := s.db.Exec(s.rebind(
-			`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, stage, state, city, notes, created_at, updated_at, short_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			`INSERT INTO help_requests (id, user_id, story, phone, email, contact_name, status, stage, state, city, notes,
+			   consent_age_at, consent_contact_at, consent_truth_at, submitter_role, created_at, updated_at, short_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 			r.ID, userID, r.Story, r.Phone, r.Email, r.ContactName, r.Status, r.Stage, r.State, r.City, r.Notes,
+			s.timeArgPtr(r.ConsentAgeAt), s.timeArgPtr(r.ConsentContactAt), s.timeArgPtr(r.ConsentTruthAt), r.SubmitterRole,
 			s.timeArg(r.CreatedAt), s.timeArg(r.UpdatedAt), r.ShortID,
 		)
 		if err == nil {
@@ -499,13 +533,15 @@ func (s *Store) ListHelpRequests() ([]HelpRequest, error) {
 
 func (s *Store) GetHelpRequest(id string) (*HelpRequest, error) {
 	row := s.db.QueryRow(s.rebind(
-		`SELECT id, COALESCE(user_id::text, ''), story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
+		`SELECT id, COALESCE(user_id::text, ''), story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city,
+		        consent_age_at, consent_contact_at, consent_truth_at, submitter_role
 		 FROM help_requests WHERE id::text = ? OR short_id = ?`),
 		id, id,
 	)
 	if s.driver == driverSQLite {
 		row = s.db.QueryRow(
-			`SELECT id, user_id, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city
+			`SELECT id, user_id, story, phone, email, contact_name, status, stage, notes, created_at, updated_at, short_id, state, city,
+			        consent_age_at, consent_contact_at, consent_truth_at, submitter_role
 			 FROM help_requests WHERE id = ? OR short_id = ?`,
 			id, id,
 		)

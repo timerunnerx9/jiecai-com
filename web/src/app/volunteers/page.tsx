@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LegalDisclaimer } from "@/components/LegalDisclaimer";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useAuth } from "@/lib/auth";
@@ -41,7 +42,7 @@ export default function VolunteersRecruitmentPage() {
           </Link>
           <h1 className="brand text-3xl sm:text-4xl">志愿者招募</h1>
           <p className="text-base leading-8 text-[var(--muted)] sm:text-[1.05rem]">
-            杰财帮助在美华人用中文说明情况，并由志愿者协助完成正式报警与求助。欢迎加入，让语言不再成为障碍。
+            杰财帮助在美华人用中文说明情况，并由志愿者协助报警与求助。报案由受害人本人提交或签字。欢迎加入，让语言不再成为障碍。
           </p>
         </div>
 
@@ -57,7 +58,7 @@ export default function VolunteersRecruitmentPage() {
           <ol className="list-decimal space-y-3 pl-5 leading-8 text-[var(--muted)]">
             <li>求助者用中文描述发生了什么，并留下联系电话。</li>
             <li>志愿者在工作台认领请求，回电核实细节。</li>
-            <li>志愿者协助准备或提交正式报警材料，并更新跟进状态。</li>
+            <li>{t("volunteersStep3")}</li>
           </ol>
         </section>
 
@@ -86,6 +87,8 @@ export default function VolunteersRecruitmentPage() {
             若你或他人正处于危险中，请立即拨打 <strong>911</strong>。不要等待平台回电。
           </p>
         </section>
+
+        <LegalDisclaimer className="rounded-xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3" />
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-[var(--navy)] sm:text-2xl">常见问题</h2>

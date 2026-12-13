@@ -99,7 +99,6 @@ func (s *server) isAdminEmail(email string) bool {
 	return ok
 }
 
-
 func (s *server) routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -161,6 +160,7 @@ func (s *server) routes() http.Handler {
 			priv.Post("/volunteer/signup", s.handleVolunteerSignup)
 			priv.Get("/volunteer/me", s.handleVolunteerMe)
 			priv.Patch("/volunteer/me", s.handleVolunteerUpdateLanguages)
+			priv.Post("/volunteer/me/confidentiality", s.handleAcceptConfidentiality)
 
 			priv.Group(func(vol chi.Router) {
 				vol.Use(s.requireApprovedVolunteer)
@@ -273,7 +273,15 @@ func (s *server) requireAuth(next http.Handler) http.Handler {
 func (s *server) requireApprovedVolunteer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := auth.UserFromContext(r.Context())
-		if u == nil || !u.IsVolunteer {
+		if u == nil {
+			writeError(w, http.StatusForbidden, "仅志愿者可访问")
+			return
+		}
+		if s.isAdminEmail(u.Email) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !u.IsVolunteer {
 			writeError(w, http.StatusForbidden, "仅志愿者可访问")
 			return
 		}
@@ -534,6 +542,10 @@ func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "请描述发生了什么")
 		case errors.Is(err, help.ErrPhoneRequired):
 			writeError(w, http.StatusBadRequest, "请填写电话号码")
+		case errors.Is(err, help.ErrConsentRequired):
+			writeError(w, http.StatusBadRequest, "请勾选全部同意项后再提交")
+		case errors.Is(err, help.ErrSubmitterRoleRequired):
+			writeError(w, http.StatusBadRequest, "请选择你是受害人本人还是已获授权")
 		case errors.Is(err, validate.ErrInvalidState):
 			writeError(w, http.StatusBadRequest, "请选择有效的州")
 		case errors.Is(err, validate.ErrInvalidEmail), errors.Is(err, validate.ErrEmailTooLong):
@@ -553,6 +565,11 @@ func (s *server) handleCreateHelp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleListHelp(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	q := r.URL.Query()
 	page := 1
 	pageSize := 10
@@ -574,30 +591,44 @@ func (s *server) handleListHelp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "加载失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, s.presentHelpList(res, u))
 }
 
 func (s *server) handleGetHelp(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	id := chi.URLParam(r, "id")
 	item, err := s.help.GetDetail(id)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "未找到请求")
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, s.presentHelpDetail(item, u))
 }
 
 func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	id := chi.URLParam(r, "id")
 	var in help.UpdateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
 		return
 	}
-	item, err := s.help.UpdateStatus(id, in)
+	item, err := s.help.UpdateStatus(id, u.ID, in, s.isAdminUser(u))
 	if err != nil {
 		if errors.Is(err, help.ErrInvalidStatus) {
 			writeError(w, http.StatusBadRequest, "无效状态")
+			return
+		}
+		if errors.Is(err, help.ErrNotAssignee) {
+			writeError(w, http.StatusForbidden, "仅已参与的志愿者可更新状态")
 			return
 		}
 		if errors.Is(err, store.ErrNotFound) {
@@ -608,22 +639,28 @@ func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Status updates must not silently join the volunteer; use POST .../join.
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, s.presentHelpDetail(item, u))
 }
 
 func (s *server) handleUpdateHelpStage(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	var in help.StageInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
 		return
 	}
-	item, err := s.help.UpdateStage(id, u.ID, s.volunteerDisplayName(u), in)
+	item, err := s.help.UpdateStage(id, u.ID, s.volunteerDisplayName(u), in, s.isAdminUser(u))
 	if err != nil {
 		switch {
 		case errors.Is(err, help.ErrInvalidStage):
 			writeError(w, http.StatusBadRequest, "无效进度阶段")
+		case errors.Is(err, help.ErrFilingNoteRequired):
+			writeError(w, http.StatusBadRequest, "请确认报案由受害人本人提交或签字，并填写说明")
 		case errors.Is(err, help.ErrNotAssignee):
 			writeError(w, http.StatusForbidden, "仅已参与的志愿者可更新进度")
 		case errors.Is(err, help.ErrNotVolunteer):
@@ -635,12 +672,16 @@ func (s *server) handleUpdateHelpStage(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, s.presentHelpDetail(item, u))
 }
 
 func (s *server) handleAddNote(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	var in help.NoteInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
@@ -659,12 +700,16 @@ func (s *server) handleAddNote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "添加备注失败")
 		return
 	}
-	writeJSON(w, http.StatusCreated, item)
+	writeJSON(w, http.StatusCreated, s.presentHelpDetail(item, u))
 }
 
 func (s *server) handleJoinHelp(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	u := auth.UserFromContext(r.Context())
+	if !s.hasConfidentiality(u) {
+		writeError(w, http.StatusForbidden, "请先同意志愿者保密协议")
+		return
+	}
 	item, err := s.help.Join(id, u.ID, s.volunteerDisplayName(u))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -674,7 +719,7 @@ func (s *server) handleJoinHelp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "加入失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, item)
+	writeJSON(w, http.StatusOK, s.presentHelpDetail(item, u))
 }
 
 func (s *server) handleVolunteerStats(w http.ResponseWriter, r *http.Request) {
@@ -710,6 +755,8 @@ func (s *server) handleVolunteerSignup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch {
+		case errors.Is(err, volunteer.ErrConfidentialityRequired):
+			writeError(w, http.StatusBadRequest, "请先阅读并同意志愿者保密协议")
 		case errors.Is(err, volunteer.ErrNameRequired):
 			writeError(w, http.StatusBadRequest, "请填写姓名")
 		case errors.Is(err, volunteer.ErrPhoneRequired):

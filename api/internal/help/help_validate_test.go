@@ -27,33 +27,61 @@ func TestCreateValidation(t *testing.T) {
 			wantErr: ErrPhoneRequired,
 		},
 		{
-			name:    "invalid state returns validation error",
-			in:      CreateInput{Story: "help", Phone: "555", State: "California"},
+			name:    "consent required",
+			in:      CreateInput{Story: "help", Phone: "555", SubmitterRole: "self"},
+			wantErr: ErrConsentRequired,
+		},
+		{
+			name:    "submitter role required",
+			in:      CreateInput{Story: "help", Phone: "555", ConsentAge: true, ConsentContact: true, ConsentTruth: true},
+			wantErr: ErrSubmitterRoleRequired,
+		},
+		{
+			name: "invalid state returns validation error",
+			in: CreateInput{
+				Story: "help", Phone: "555", State: "California",
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrInvalidState,
 		},
 		{
-			name:    "XX state",
-			in:      CreateInput{Story: "help", Phone: "555", State: "XX"},
+			name: "XX state",
+			in: CreateInput{
+				Story: "help", Phone: "555", State: "XX",
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrInvalidState,
 		},
 		{
-			name:    "invalid email",
-			in:      CreateInput{Story: "help", Phone: "555", Email: "nope"},
+			name: "invalid email",
+			in: CreateInput{
+				Story: "help", Phone: "555", Email: "nope",
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrInvalidEmail,
 		},
 		{
-			name:    "phone too long",
-			in:      CreateInput{Story: "help", Phone: strings.Repeat("1", validate.MaxPhone+1)},
+			name: "phone too long",
+			in: CreateInput{
+				Story: "help", Phone: strings.Repeat("1", validate.MaxPhone+1),
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrPhoneTooLong,
 		},
 		{
-			name:    "city too long",
-			in:      CreateInput{Story: "help", Phone: "555", City: strings.Repeat("c", validate.MaxCity+1)},
+			name: "city too long",
+			in: CreateInput{
+				Story: "help", Phone: "555", City: strings.Repeat("c", validate.MaxCity+1),
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrCityTooLong,
 		},
 		{
-			name:    "name too long",
-			in:      CreateInput{Story: "help", Phone: "555", ContactName: strings.Repeat("n", validate.MaxName+1)},
+			name: "name too long",
+			in: CreateInput{
+				Story: "help", Phone: "555", ContactName: strings.Repeat("n", validate.MaxName+1),
+				ConsentAge: true, ConsentContact: true, ConsentTruth: true, SubmitterRole: "self",
+			},
 			wantErr: validate.ErrNameTooLong,
 		},
 		{
