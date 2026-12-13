@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+
+export const metadata: Metadata = {
+  title: "安全与隐私",
+  description: "杰财网如何收集与使用求助所需信息，以及紧急情况提醒。",
+};
 
 export default function PrivacyPage() {
   return (

@@ -44,6 +44,13 @@ func (s *Store) likeOp() string {
 	return "LIKE"
 }
 
+// escapeLikePattern escapes \, %, and _ so user search input is matched
+// literally when used with LIKE/ILIKE ... ESCAPE '\'.
+func escapeLikePattern(s string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(s)
+}
+
 func nullIfEmpty(s string) any {
 	if strings.TrimSpace(s) == "" {
 		return nil

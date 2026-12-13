@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+
+export const metadata: Metadata = {
+  title: "关于我们",
+  description: "了解杰财网：志愿者协助在美华人用中文对接正规报警流程。",
+};
 
 export default function AboutPage() {
   return (

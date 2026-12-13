@@ -174,10 +174,10 @@ func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	args := []any{}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		where = append(where, fmt.Sprintf(
-			`(story %s ? OR phone %s ? OR email %s ? OR contact_name %s ? OR short_id %s ? OR CAST(id AS TEXT) %s ? OR state %s ? OR city %s ?)`,
+			`(story %s ? ESCAPE '\' OR phone %s ? ESCAPE '\' OR email %s ? ESCAPE '\' OR contact_name %s ? ESCAPE '\' OR short_id %s ? ESCAPE '\' OR CAST(id AS TEXT) %s ? ESCAPE '\' OR state %s ? ESCAPE '\' OR city %s ? ESCAPE '\')`,
 			like, like, like, like, like, like, like, like,
 		))
-		pat := "%" + q + "%"
+		pat := "%" + escapeLikePattern(q) + "%"
 		args = append(args, pat, pat, pat, pat, pat, pat, pat, pat)
 	}
 	if st := strings.TrimSpace(f.Status); st != "" && st != "all" {
@@ -216,6 +216,9 @@ func (s *Store) QueryHelpRequests(f HelpListFilter) (*HelpListResult, error) {
 	}
 	if pages == 0 {
 		pages = 1
+	}
+	if f.Page > pages {
+		f.Page = pages
 	}
 	offset := (f.Page - 1) * f.PageSize
 

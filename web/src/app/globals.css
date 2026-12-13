@@ -278,13 +278,26 @@ a {
 }
 
 @media (max-width: 640px) {
+  /* Keep the dock tab clear of stacked role cards (e.g. 我需要帮助 at ~390px). */
   .feature-dock-tab {
     top: auto;
-    bottom: 5.5rem;
+    bottom: 1rem;
     transform: none;
     writing-mode: horizontal-tb;
     border-radius: 0 0.75rem 0.75rem 0;
-    padding: 0.7rem 0.85rem;
-    font-size: 0.8rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.75rem;
+    max-width: 4.75rem;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .feature-dock-tab-label {
+    display: block;
+  }
+
+  /* Leave room on the left so full-width cards are not covered by the tab. */
+  main {
+    padding-left: 3.75rem;
   }
 }

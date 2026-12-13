@@ -64,8 +64,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
       <div className="shell flex items-center justify-between gap-3 py-3 sm:py-4 lg:items-end">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 lg:flex-col lg:items-start lg:gap-1">
-          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--accent-deep)] sm:px-2.5 sm:text-xs">
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <span className="inline-flex max-w-full shrink-0 items-center rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight text-[var(--accent-deep)] sm:px-2.5 sm:text-xs">
             {t("betaBadge")}
           </span>
           <Link href="/" className="flex min-w-0 max-w-full items-center gap-2.5 sm:gap-3">

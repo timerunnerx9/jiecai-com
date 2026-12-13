@@ -15,7 +15,7 @@ const messages = {
   zh: {
     brand: "杰财网",
     brandLatin: "Jiecai",
-    betaBadge: "内测",
+    betaBadge: "内测 Closed Beta",
     partnerTagline: "让我们的声音被听见",
     headline: "用中文说清楚，志愿者协助你报警",
     subhead:
@@ -49,7 +49,7 @@ const messages = {
   en: {
     brand: "Jiecai",
     brandLatin: "Jiecai",
-    betaBadge: "Beta",
+    betaBadge: "Closed Beta",
     partnerTagline: "Let our voices be heard",
     headline: "Explain clearly in Chinese — volunteers help you report to police",
     subhead:

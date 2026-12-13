@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+
+export const metadata: Metadata = {
+  title: "纪念梁杰财",
+  description: "纪念梁杰财（Jacky Jie Cai Liang），以及杰财网互助平台的由来。",
+};
 
 export default function MemorialPage() {
   return (

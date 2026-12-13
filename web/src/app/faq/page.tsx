@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+
+export const metadata: Metadata = {
+  title: "常见问题",
+  description: "杰财网常见问题：求助是否需注册、志愿者做什么、是否保证立案。",
+};
 
 export default function FaqPage() {
   return (
