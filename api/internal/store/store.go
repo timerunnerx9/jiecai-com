@@ -304,6 +304,7 @@ func (s *Store) UpsertVolunteer(v *Volunteer) error {
 	if strings.TrimSpace(v.Status) == "" {
 		v.Status = VolunteerStatusPending
 	}
+	v.Email = normalizeEmail(v.Email)
 	_, err := s.db.Exec(s.rebind(
 		`INSERT INTO volunteers (user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

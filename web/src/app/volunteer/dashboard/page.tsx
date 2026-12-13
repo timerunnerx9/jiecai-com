@@ -172,8 +172,17 @@ export default function VolunteerWorkspacePage() {
     );
   }
 
-  if (isPending || isRejected || (user.isVolunteer && !isApproved)) {
-    const pending = isPending || (!isRejected && !isApproved);
+  // Wait for /me enrichment before deciding; avoid flashing 待审核 for approved accounts.
+  if (user.isVolunteer && !vettingStatus) {
+    return (
+      <main>
+        <SiteHeader />
+        <p className="shell py-20 text-[var(--muted)]">加载中…</p>
+      </main>
+    );
+  }
+
+  if (isPending || isRejected) {
     return (
       <main className="flex min-h-screen flex-col">
         <SiteHeader />
@@ -182,12 +191,12 @@ export default function VolunteerWorkspacePage() {
             ← 返回
           </Link>
           <div className="panel rise max-w-xl space-y-3 p-6 sm:p-8">
-            <p className="status-pill w-fit">{pending ? "待审核" : "未通过"}</p>
+            <p className="status-pill w-fit">{isPending ? "待审核" : "未通过"}</p>
             <h1 className="brand text-3xl sm:text-4xl">
-              {pending ? "志愿者资格审核中" : "志愿者申请未通过"}
+              {isPending ? "志愿者资格审核中" : "志愿者申请未通过"}
             </h1>
             <p className="text-sm text-[var(--muted)] sm:text-base">
-              {pending
+              {isPending
                 ? "你的申请已提交。审核通过前无法查看求助内容或联系方式，请耐心等待管理员审核。"
                 : "本次申请未通过审核，因此无法访问求助信息。如有疑问请联系平台管理员。"}
             </p>
