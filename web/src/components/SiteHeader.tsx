@@ -35,12 +35,14 @@ export function SiteHeader() {
     };
   }, [open]);
 
-  function LanguageSelect({ className = "" }: { className?: string }) {
+  function LanguageSelect({ className = "", compact = false }: { className?: string; compact?: boolean }) {
     return (
       <label
         className={`inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm text-[var(--navy)] ${className}`}
       >
-        <span className="text-[var(--muted)]">{t("language")}</span>
+        <span className={`text-[var(--muted)] ${compact && locale === "en" ? "hidden xl:inline" : ""}`}>
+          {t("language")}
+        </span>
         <select
           className="bg-transparent font-semibold outline-none"
           value={locale}
@@ -60,25 +62,30 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
-      <div className="shell flex items-center justify-between gap-3 py-3 sm:py-4">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
-          <span className="min-w-0">
-            <span className="brand block truncate text-base leading-tight sm:text-lg">
-              {t("brandLatin")} {t("brand")}
-            </span>
-            <span className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">
-              {t("partnerTagline")}
-            </span>
+      <div className="shell flex items-center justify-between gap-3 py-3 sm:py-4 lg:items-end">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 lg:flex-col lg:items-start lg:gap-1">
+          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--accent-deep)] sm:px-2.5 sm:text-xs">
+            {t("betaBadge")}
           </span>
-        </Link>
+          <Link href="/" className="flex min-w-0 max-w-full items-center gap-2.5 sm:gap-3">
+            <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+            <span className="min-w-0">
+              <span className="brand block truncate text-base leading-tight sm:text-lg">
+                {t("brandLatin")} {t("brand")}
+              </span>
+              <span className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">
+                {t("partnerTagline")}
+              </span>
+            </span>
+          </Link>
+        </div>
 
-        <nav className="hidden items-center gap-5 lg:flex">
+        <nav className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-5">
           {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="nav-link"
+              className="nav-link whitespace-nowrap"
               data-active={pathname === item.href ? "true" : "false"}
             >
               {item.label}
@@ -86,11 +93,11 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <LanguageSelect />
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          <LanguageSelect compact />
           <Link
             href="/memorial"
-            className="rounded-lg border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--navy)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="whitespace-nowrap rounded-lg border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--navy)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             {t("memorial")}
           </Link>
