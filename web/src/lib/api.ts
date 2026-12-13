@@ -20,6 +20,29 @@ export class ApiError extends Error {
   }
 }
 
+/** User-facing copy for proxy 5xx, timeouts, and cold-start wakeups. */
+export const WAKING_UP_MESSAGE =
+  "服务正在唤醒或暂时不可用，请稍候几秒后重试";
+
+export function isTransientNetworkFailure(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    // 0 = fetch failed; 5xx includes Next/proxy failures when upstream is asleep
+    return err.status === 0 || err.status >= 500;
+  }
+  if (err instanceof TypeError) return true;
+  if (err instanceof DOMException && err.name === "AbortError") return true;
+  if (err instanceof Error && /timeout|timed out|network/i.test(err.message)) return true;
+  return false;
+}
+
+export function friendlyApiError(err: unknown, fallback = "请求失败"): string {
+  // ApiError messages from request() already use waking-up copy for bare 5xx/proxy failures
+  if (err instanceof ApiError) return err.message || fallback;
+  if (isTransientNetworkFailure(err)) return WAKING_UP_MESSAGE;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -31,14 +54,20 @@ async function request<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(0, WAKING_UP_MESSAGE);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(res.status, data.error || "请求失败");
+    const fallback = res.status >= 500 ? WAKING_UP_MESSAGE : "请求失败";
+    throw new ApiError(res.status, data.error || fallback);
   }
   return data as T;
 }
