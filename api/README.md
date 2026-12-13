@@ -81,6 +81,7 @@ Per-client-IP limits via [`httprate`](https://github.com/go-chi/httprate) (separ
 | `JIECAI_ADDR` | Listen address. Leave unset on Render. |
 | `PORT` | Used when `JIECAI_ADDR` is unset. Render sets this. |
 | `JIECAI_JWT_SECRET` | Auth signing secret. Not `JWT_SECRET`. Placeholder in dev; generated on Render. |
+| `JIECAI_ENABLE_DEMO_AUTH` | Unverified Google/WeChat demo sign-in. Default off. Set `1`/`true` only locally. |
 | `JIECAI_CORS_ORIGINS` | Comma-separated browser origins. Default includes `https://jiecai-com.vercel.app` and localhost. |
 | `JIECAI_WEB_ORIGIN` | Frontend origin after WeChat login |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | WeChat OAuth (optional) |

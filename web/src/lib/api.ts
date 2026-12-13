@@ -70,6 +70,11 @@ export const api = {
       body: JSON.stringify(body),
     });
   },
+  demoStatus() {
+    return request<{ enabled: boolean }>("/auth/demo-status", {
+      method: "GET",
+    });
+  },
   google(body: { name: string; email: string }) {
     return request<AuthResponse>("/auth/google", {
       method: "POST",
