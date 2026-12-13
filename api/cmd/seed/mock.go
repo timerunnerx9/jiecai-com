@@ -68,10 +68,11 @@ func seedMock(allowLocal bool) error {
 	}
 
 	fmt.Println("Sandbox mock seed complete (idempotent; ON CONFLICT DO NOTHING).")
-	fmt.Println("Counts expected on empty DB: users 7, volunteers 4, help_requests 8,")
+	fmt.Println("Counts expected on empty DB: users 8, volunteers 4, help_requests 8,")
 	fmt.Println("  request_notes 6, request_participants 6, feature_requests 5.")
 	fmt.Println("Demo logins (see MOCK_ACCOUNTS.md):")
 	fmt.Println("  volunteer@jiecai.test / test123  (short: test / test123)")
+	fmt.Println("  test2@jiecai.test / test123      (short: test2 / test123; apply as volunteer)")
 	fmt.Println("  user@jiecai.test / test123       (short: user / test123)")
 	fmt.Println("Other seeded users have unusable random bcrypt hashes.")
 	return nil
@@ -132,6 +133,7 @@ func insertUsers(st *store.Store, demoHash, unusableHash string) error {
 	rows := []row{
 		{"8e8e2807-4b85-5213-9d40-2589878f0ec3", "王志愿", "volunteer@jiecai.test", "+15551001001", true, demoHash, "2026-11-13T16:53:30.074Z"},
 		{"0b7f5dde-c746-5b5d-9eb8-b84eacc62f58", "李同学", "user@jiecai.test", "+15552002002", false, demoHash, "2026-11-18T16:53:30.074Z"},
+		{"5e5f2a1c-7d3b-5c2e-9a41-2b7e0c6d8f12", "测试用户2", "test2@jiecai.test", "+15552002003", false, demoHash, "2026-11-20T16:53:30.074Z"},
 		{"27f072a4-bb8f-552a-ba08-1b25bbd75785", "陈美玲", "meiling.chen@example.com", "+15553003101", true, unusableHash, "2026-11-23T16:53:30.074Z"},
 		{"26cf45cb-420a-55f9-b4a7-beeecc5a40b7", "张伟", "wei.zhang@example.com", "+15553003102", true, unusableHash, "2026-11-25T16:53:30.074Z"},
 		{"84b55058-b44e-527a-ad33-8dda84546e27", "林晓雨", "xiaoyu.lin@example.com", "+15553003103", true, unusableHash, "2026-12-01T16:53:30.074Z"},
@@ -149,7 +151,7 @@ func insertUsers(st *store.Store, demoHash, unusableHash string) error {
 			return fmt.Errorf("insert user %s: %w", r.email, err)
 		}
 	}
-	fmt.Println("users: upserted (7 fixed IDs)")
+	fmt.Println("users: upserted (8 fixed IDs)")
 	return nil
 }
 

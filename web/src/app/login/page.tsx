@@ -26,6 +26,11 @@ const TEST_ACCOUNTS = [
     password: "test123",
   },
   {
+    roleKey: "testAccountsVolunteerSignup" as const,
+    identifier: "test2",
+    password: "test123",
+  },
+  {
     roleKey: "testAccountsUser" as const,
     identifier: "user",
     password: "test123",
@@ -35,6 +40,7 @@ const TEST_ACCOUNTS = [
 /** Map short login ids (no @) to seeded sandbox emails before /auth/login. */
 const DEMO_LOGIN_ALIASES: Record<string, string> = {
   test: "volunteer@jiecai.test",
+  test2: "test2@jiecai.test",
   user: "user@jiecai.test",
 };
 
