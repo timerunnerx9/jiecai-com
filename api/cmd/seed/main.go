@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -13,6 +14,22 @@ import (
 )
 
 func main() {
+	mock := flag.Bool("mock", false, "seed idempotent sandbox mock data (Postgres / Neon only)")
+	allowLocal := flag.Bool("allow-local", false, "with -mock, allow non-Neon Postgres (never use against prod)")
+	flag.Parse()
+
+	if *mock {
+		if err := seedMock(*allowLocal); err != nil {
+			log.Fatalf("mock seed: %v", err)
+		}
+		return
+	}
+
+	seedLocalDev()
+}
+
+// seedLocalDev is the original SQLite/Postgres-friendly demo seed for local development.
+func seedLocalDev() {
 	st, err := store.OpenFromEnv(filepath.Join(".", "jiecai.db"))
 	if err != nil {
 		log.Fatalf("open db: %v", err)
@@ -158,4 +175,6 @@ func main() {
 	fmt.Println("Open http://localhost:3000")
 	fmt.Println("  我需要帮助 → 直接填表（无需登录）")
 	fmt.Println("  我是志愿者 → 用 volunteer 账号登录 → 互助工作台看 mock 请求")
+	fmt.Println()
+	fmt.Println("For the full sandbox Neon dataset, use: go run ./cmd/seed -mock")
 }

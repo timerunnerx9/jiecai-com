@@ -118,6 +118,16 @@ func (s *Store) Driver() string {
 	return s.driver
 }
 
+// Exec runs a raw SQL statement. Intended for tooling (e.g. cmd/seed -mock).
+func (s *Store) Exec(query string, args ...any) (sql.Result, error) {
+	return s.db.Exec(query, args...)
+}
+
+// QueryRow runs a raw SQL query that returns at most one row. Tooling only.
+func (s *Store) QueryRow(query string, args ...any) *sql.Row {
+	return s.db.QueryRow(query, args...)
+}
+
 // Ping reads feature_requests. /health/ready uses it to prove the migrated
 // schema is reachable (Neon when DATABASE_URL is set).
 func (s *Store) Ping() error {

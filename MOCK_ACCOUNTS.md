@@ -1,12 +1,16 @@
 # Mock accounts
 
-Seeded by `cd api && go run ./cmd/seed`.
+**Local / small seed:** `cd api && go run ./cmd/seed`
+
+**Sandbox Neon (full dataset):** `cd api && go run ./cmd/seed -mock` with sandbox `DATABASE_URL` only — see root README **Seeding sandbox data**. Never against Neon project `jiecai-com-prod`.
 
 | Role | Email | Password | Notes |
 |------|-------|----------|--------|
 | Volunteer | `volunteer@jiecai.test` | `password123` | Already a volunteer (CA / San Jose). Login → 互助工作台 |
 | User | `user@jiecai.test` | `password123` | Regular account (not a volunteer) |
 | Test | `test@jiecai.com` | `password123` | Regular account (not a volunteer). Same public demo password as the rows above |
+
+Other accounts created by `-mock` use unusable random bcrypt hashes (not for login).
 
 ## How to use
 
@@ -18,4 +22,6 @@ Seeded by `cd api && go run ./cmd/seed`.
 
 ## Seed sample help requests
 
-After seed, the DB usually includes a few NY-area sample requests (statuses like `new` / `contacted`) so volunteers can browse the workspace without submitting first.
+After the local seed, the DB usually includes a few NY-area sample requests (statuses like `new` / `contacted`) so volunteers can browse the workspace without submitting first.
+
+After `-mock` on sandbox Neon: 8 help requests across `new` / `contacted` / `in_progress` / `resolved`, plus notes and participants.

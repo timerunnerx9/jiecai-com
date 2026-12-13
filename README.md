@@ -82,6 +82,8 @@ cd api && go run ./cmd/seed
 # test@jiecai.com / password123
 ```
 
+For the full sandbox Neon dataset (fixed UUIDs, all statuses), see [Seeding sandbox data](#seeding-sandbox-data).
+
 ### Product flow
 
 1. Register or sign in (email, phone, or the Google demo form; WeChat is not open).
@@ -185,6 +187,29 @@ Placeholders: [api/.env.example](api/.env.example), [web/.env.example](web/.env.
 - Using up CU-hours or transfer suspends compute until the next month. Data is kept. Storage above 1 GB rejects writes that would grow the database.
 - No credit card is required for this Free plan.
 - A cold Render instance plus a sleeping Neon compute stack: about a minute for Render, then a short database wake.
+
+## Seeding sandbox data
+
+Idempotent mock data for the **sandbox** Neon project only. Do **not** run this against production.
+
+| Neon project | Role | Seed allowed? |
+| --- | --- | --- |
+| **`jiecai-com`** (`floral-block-39483452`) | Sandbox DB used by the live Render API | Yes |
+| **`jiecai-com-prod`** (`gentle-violet-17805467`) | Production | **Never** |
+
+The seed inserts fixed UUIDs with `ON CONFLICT DO NOTHING` (safe to re-run): **7** users (including `volunteer@jiecai.test` / `user@jiecai.test` with the public demo password from [MOCK_ACCOUNTS.md](MOCK_ACCOUNTS.md); other users get unusable random bcrypt hashes generated the same way as `api/internal/auth`), **4** volunteers, **8** help requests across `new` / `contacted` / `in_progress` / `resolved`, **6** request notes, **6** request participants, **5** feature requests. Sample content is Chinese/English.
+
+```bash
+cd api
+# Paste the sandbox Neon direct connection string for project jiecai-com only.
+# Never commit it. Never use the jiecai-com-prod connection string.
+export DATABASE_URL='postgresql://USER:PASSWORD@ep-….us-east-2.aws.neon.tech/jiecai?sslmode=require'
+go run ./cmd/seed -mock
+```
+
+`-mock` requires `DATABASE_URL` (Postgres). It checks `SHOW neon.project_id` and **refuses** `jiecai-com-prod`. For local non-Neon Postgres only, add `-allow-local` (still never point at prod).
+
+Default `go run ./cmd/seed` (without `-mock`) remains the smaller local-dev seed.
 
 ## Checks
 
