@@ -2,18 +2,62 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
 import { UserAvatarMenu } from "@/components/UserAvatarMenu";
 import { useAuth } from "@/lib/auth";
 import { CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
 
+function LanguageSelect({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
+  const { t, locale, availableLocales, setLocale } = useI18n();
+  return (
+    <label
+      className={`inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm text-[var(--navy)] ${className}`}
+    >
+      <span
+        className={`text-[var(--muted)] ${
+          compact && locale === "en" ? "hidden xl:inline" : ""
+        }`}
+      >
+        {t("language")}
+      </span>
+      <select
+        className="bg-transparent font-semibold outline-none"
+        value={locale}
+        onChange={(e) => setLocale(e.target.value as "zh" | "en")}
+        aria-label={t("language")}
+      >
+        {availableLocales.map((item) => (
+          <option key={item.code} value={item.code} disabled={!item.enabled}>
+            {item.label}
+            {!item.enabled ? ` (${t("comingSoon")})` : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
-  const { user } = useAuth();
-  const { t, locale, availableLocales, setLocale } = useI18n();
+  // Remount on navigation so hamburger / avatar menus reset without setState-in-effect.
+  return <SiteHeaderBar key={pathname} pathname={pathname} />;
+}
+
+function SiteHeaderBar({ pathname }: { pathname: string }) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [avatarCloseSignal, setAvatarCloseSignal] = useState(0);
 
   // Hamburger below xl (prior EN overlap fix). Volunteers add a workspace item, so they
   // keep the hamburger at every width. EN desktop bar omits FAQ/privacy/profile (footer + avatar).
@@ -68,9 +112,7 @@ export function SiteHeader() {
         )
       : nav;
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const loginHref = `/login?next=${encodeURIComponent(pathname || "/")}`;
 
   useEffect(() => {
     if (!open) return;
@@ -81,42 +123,22 @@ export function SiteHeader() {
     };
   }, [open]);
 
-  function LanguageSelect({ className = "", compact = false }: { className?: string; compact?: boolean }) {
-    return (
-      <label
-        className={`inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-sm text-[var(--navy)] ${className}`}
-      >
-        <span
-          className={`text-[var(--muted)] ${
-            compact && locale === "en" ? "hidden xl:inline" : ""
-          }`}
-        >
-          {t("language")}
-        </span>
-        <select
-          className="bg-transparent font-semibold outline-none"
-          value={locale}
-          onChange={(e) => setLocale(e.target.value as "zh" | "en")}
-          aria-label={t("language")}
-        >
-          {availableLocales.map((item) => (
-            <option key={item.code} value={item.code} disabled={!item.enabled}>
-              {item.label}
-              {!item.enabled ? ` (${t("comingSoon")})` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
-
   const badgeFull = t("betaBadge");
   const badgeShort = t("betaBadgeShort");
 
+  function onAvatarOpenChange(next: boolean) {
+    setAvatarOpen(next);
+    if (next) setOpen(false);
+  }
+
   return (
-    <header className="sticky top-[var(--test-mode-banner-height)] z-50 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
+    <header
+      className={`sticky top-[var(--test-mode-banner-height)] border-b border-[var(--line)] bg-white/95 backdrop-blur-sm ${
+        avatarOpen ? "z-[70]" : "z-50"
+      }`}
+    >
       <div className="shell flex min-w-0 items-center justify-between gap-2 py-3 sm:gap-3 sm:py-4 xl:items-end">
-        <div className="flex min-w-0 max-w-[min(100%,14rem)] flex-1 flex-col items-start gap-1 sm:max-w-[18rem] xl:max-w-[22rem] xl:flex-none">
+        <div className="flex min-w-0 max-w-[min(100%,12.5rem)] flex-1 flex-col items-start gap-1 sm:max-w-[18rem] xl:max-w-[22rem] xl:flex-none">
           <span className="inline-flex max-w-full shrink-0 items-center rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight text-[var(--accent-deep)] sm:px-2 sm:text-[11px] xl:px-2.5 xl:text-xs">
             <span className="xl:hidden">{badgeShort}</span>
             <span className="hidden xl:inline">{badgeFull}</span>
@@ -169,38 +191,64 @@ export function SiteHeader() {
             </Link>
           )}
           {user ? (
-            <UserAvatarMenu compact />
+            <UserAvatarMenu
+              key={`desktop-avatar-${avatarCloseSignal}`}
+              compact
+              onOpenChange={onAvatarOpenChange}
+            />
           ) : (
-            <Link
-              href={`/login?next=${encodeURIComponent(pathname || "/")}`}
-              className="btn-ghost px-2 py-1 text-sm"
-            >
+            <Link href={loginHref} className="btn-ghost px-2 py-1 text-sm">
               {t("login")}
             </Link>
           )}
         </div>
 
-        <button
-          type="button"
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)] ${untilDesktop}`}
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "关闭菜单" : "打开菜单"}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="sr-only">{open ? "关闭菜单" : "打开菜单"}</span>
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-            {open ? (
-              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-            ) : (
-              <>
-                <path d="M4 7h16" strokeLinecap="round" />
-                <path d="M4 12h16" strokeLinecap="round" />
-                <path d="M4 17h16" strokeLinecap="round" />
-              </>
-            )}
-          </svg>
-        </button>
+        <div className={`flex shrink-0 items-center gap-1.5 sm:gap-2 ${untilDesktop}`}>
+          {user ? (
+            <UserAvatarMenu
+              key={`mobile-avatar-${avatarCloseSignal}`}
+              compact
+              onOpenChange={onAvatarOpenChange}
+            />
+          ) : (
+            <Link
+              href={loginHref}
+              className="btn-ghost shrink-0 px-1.5 py-1 text-sm whitespace-nowrap"
+            >
+              {t("login")}
+            </Link>
+          )}
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--navy)]"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "关闭菜单" : "打开菜单"}
+            onClick={() => {
+              setOpen((v) => {
+                const next = !v;
+                if (next) {
+                  setAvatarOpen(false);
+                  setAvatarCloseSignal((n) => n + 1);
+                }
+                return next;
+              });
+            }}
+          >
+            <span className="sr-only">{open ? "关闭菜单" : "打开菜单"}</span>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+              {open ? (
+                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+              ) : (
+                <>
+                  <path d="M4 7h16" strokeLinecap="round" />
+                  <path d="M4 12h16" strokeLinecap="round" />
+                  <path d="M4 17h16" strokeLinecap="round" />
+                </>
+              )}
+            </svg>
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -245,10 +293,20 @@ export function SiteHeader() {
                 </Link>
               )}
               {user ? (
-                <UserAvatarMenu onNavigate={() => setOpen(false)} />
+                <button
+                  type="button"
+                  className="rounded-lg px-3 py-3 text-left text-base font-medium text-[var(--navy)] hover:bg-[var(--bg)]"
+                  onClick={() => {
+                    setOpen(false);
+                    logout();
+                    router.push("/");
+                  }}
+                >
+                  {t("logout")}
+                </button>
               ) : (
                 <Link
-                  href={`/login?next=${encodeURIComponent(pathname || "/")}`}
+                  href={loginHref}
                   className="btn-secondary w-full"
                   onClick={() => setOpen(false)}
                 >
