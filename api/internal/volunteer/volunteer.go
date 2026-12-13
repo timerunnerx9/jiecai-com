@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"jiecai.com/api/internal/store"
+	"jiecai.com/api/internal/validate"
 )
 
 var (
@@ -35,7 +36,9 @@ type SignupInput struct {
 func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error) {
 	fullName := strings.TrimSpace(in.FullName)
 	phone := strings.TrimSpace(in.Phone)
-	state := strings.ToUpper(strings.TrimSpace(in.State))
+	email := strings.TrimSpace(in.Email)
+	city := strings.TrimSpace(in.City)
+	state := validate.NormalizeState(in.State)
 	if fullName == "" {
 		return nil, ErrNameRequired
 	}
@@ -45,14 +48,29 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 	if state == "" {
 		return nil, ErrStateRequired
 	}
+	if err := validate.Name(fullName); err != nil {
+		return nil, err
+	}
+	if err := validate.Phone(phone); err != nil {
+		return nil, err
+	}
+	if err := validate.Email(email); err != nil {
+		return nil, err
+	}
+	if err := validate.City(city); err != nil {
+		return nil, err
+	}
+	if err := validate.State(state); err != nil {
+		return nil, err
+	}
 
 	v := &store.Volunteer{
 		UserID:    userID,
 		FullName:  fullName,
 		Phone:     phone,
-		Email:     strings.TrimSpace(in.Email),
+		Email:     email,
 		State:     state,
-		City:      strings.TrimSpace(in.City),
+		City:      city,
 		Languages: strings.TrimSpace(in.Languages),
 		Bio:       strings.TrimSpace(in.Bio),
 		CreatedAt: time.Now().UTC(),
