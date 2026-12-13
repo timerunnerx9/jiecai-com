@@ -114,7 +114,7 @@ export function SiteHeader() {
   const badgeShort = t("betaBadgeShort");
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-[var(--test-mode-banner-height)] z-50 border-b border-[var(--line)] bg-white/95 backdrop-blur-sm">
       <div className="shell flex min-w-0 items-center justify-between gap-2 py-3 sm:gap-3 sm:py-4 xl:items-end">
         <div className="flex min-w-0 max-w-[min(100%,14rem)] flex-1 flex-col items-start gap-1 sm:max-w-[18rem] xl:max-w-[22rem] xl:flex-none">
           <span className="inline-flex max-w-full shrink-0 items-center rounded-full border border-[rgba(242,101,34,0.35)] bg-[rgba(242,101,34,0.1)] px-1.5 py-0.5 text-[10px] font-semibold leading-none tracking-tight text-[var(--accent-deep)] sm:px-2 sm:text-[11px] xl:px-2.5 xl:text-xs">

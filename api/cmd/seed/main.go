@@ -37,7 +37,7 @@ func seedLocalDev() {
 	defer st.Close()
 	log.Printf("seed db driver=%s", st.Driver())
 
-	hash, err := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte("test123"), bcrypt.DefaultCost)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func seedLocalDev() {
 		}); err != nil {
 			log.Fatalf("create volunteer user: %v", err)
 		}
-		fmt.Println("created volunteer@jiecai.test / password123")
+		fmt.Println("created volunteer@jiecai.test / test123")
 	}
 
 	if err := st.UpsertVolunteer(&store.Volunteer{
@@ -92,7 +92,7 @@ func seedLocalDev() {
 		}); err != nil {
 			log.Fatalf("create user: %v", err)
 		}
-		fmt.Println("created user@jiecai.test / password123")
+		fmt.Println("created user@jiecai.test / test123")
 	} else {
 		fmt.Println("user already exists: user@jiecai.test")
 	}
@@ -109,7 +109,7 @@ func seedLocalDev() {
 		}); err != nil {
 			log.Fatalf("create test user: %v", err)
 		}
-		fmt.Println("created test@jiecai.com / password123")
+		fmt.Println("created test@jiecai.com / test123")
 	} else {
 		fmt.Println("user already exists: test@jiecai.com")
 	}
@@ -169,9 +169,9 @@ func seedLocalDev() {
 
 	fmt.Println()
 	fmt.Println("Mock accounts")
-	fmt.Println("  volunteer: volunteer@jiecai.test / password123")
-	fmt.Println("  user:      user@jiecai.test / password123")
-	fmt.Println("  test:      test@jiecai.com / password123")
+	fmt.Println("  volunteer: volunteer@jiecai.test / test123  (short: test / test123)")
+	fmt.Println("  user:      user@jiecai.test / test123       (short: user / test123)")
+	fmt.Println("  test:      test@jiecai.com / test123")
 	fmt.Println("Open http://localhost:3000")
 	fmt.Println("  我需要帮助 → 直接填表（无需登录）")
 	fmt.Println("  我是志愿者 → 用 volunteer 账号登录 → 互助工作台看 mock 请求")

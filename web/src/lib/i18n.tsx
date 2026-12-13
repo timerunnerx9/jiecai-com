@@ -17,6 +17,11 @@ const messages = {
     brandLatin: "Jiecai",
     betaBadge: "内测 Closed Beta",
     betaBadgeShort: "内测",
+    testModeBanner: "仅供测试 · 尚未正式运行",
+    testAccountsHeading: "测试账号（仅供演示）",
+    testAccountsVolunteer: "志愿者",
+    testAccountsUser: "普通用户",
+    testAccountsFill: "填入",
     partnerTagline: "让我们的声音被听见",
     headline: "用中文说清楚，志愿者协助你报警",
     subhead:
@@ -172,6 +177,11 @@ const messages = {
     brandLatin: "Jiecai",
     betaBadge: "Closed Beta",
     betaBadgeShort: "Beta",
+    testModeBanner: "Test only — not yet in operation",
+    testAccountsHeading: "Test accounts (demo only)",
+    testAccountsVolunteer: "Volunteer",
+    testAccountsUser: "User",
+    testAccountsFill: "Use",
     partnerTagline: "Let our voices be heard",
     headline: "Explain clearly in Chinese — volunteers help you report to police",
     subhead:
