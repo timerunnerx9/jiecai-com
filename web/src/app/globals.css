@@ -278,10 +278,10 @@ a {
 }
 
 @media (max-width: 640px) {
-  /* Keep the dock tab clear of stacked role cards (e.g. 我需要帮助 at ~390px). */
+  /* Sit under the sticky header so the tab clears stacked role cards and footer links. */
   .feature-dock-tab {
-    top: auto;
-    bottom: 1rem;
+    top: 5.75rem;
+    bottom: auto;
     transform: none;
     writing-mode: horizontal-tb;
     border-radius: 0 0.75rem 0.75rem 0;
@@ -294,10 +294,5 @@ a {
 
   .feature-dock-tab-label {
     display: block;
-  }
-
-  /* Leave room on the left so full-width cards are not covered by the tab. */
-  main {
-    padding-left: 3.75rem;
   }
 }

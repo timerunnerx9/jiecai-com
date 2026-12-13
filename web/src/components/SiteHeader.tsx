@@ -72,7 +72,7 @@ export function SiteHeader() {
             <BrandMark className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
             <span className="min-w-0">
               <span className="brand block truncate text-base leading-tight sm:text-lg">
-                {t("brandLatin")} {t("brand")}
+                {locale === "en" ? t("brand") : `${t("brandLatin")} ${t("brand")}`}
               </span>
               <span className="mt-0.5 hidden truncate text-xs text-[var(--muted)] sm:block">
                 {t("partnerTagline")}
