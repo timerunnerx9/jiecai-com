@@ -278,13 +278,22 @@ a {
 }
 
 @media (max-width: 640px) {
+  /* Narrow vertical tab under the sticky header — clears cards/footer. */
   .feature-dock-tab {
-    top: auto;
-    bottom: 5.5rem;
+    top: 5.75rem;
+    bottom: auto;
     transform: none;
-    writing-mode: horizontal-tb;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
     border-radius: 0 0.75rem 0.75rem 0;
-    padding: 0.7rem 0.85rem;
-    font-size: 0.8rem;
+    padding: 0.75rem 0.45rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+  }
+
+  /* Pad content only (not header/footer) so the H1 clears the tab. */
+  main > section {
+    padding-left: 2.25rem;
+    box-sizing: border-box;
   }
 }

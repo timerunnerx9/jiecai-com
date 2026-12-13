@@ -18,7 +18,13 @@ const display = Noto_Sans_SC({
 });
 
 export const metadata: Metadata = {
-  title: "Jiecai 杰财 — 中文协助报警",
+  metadataBase: new URL(
+    (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://jiecai-com.vercel.app").replace(/\/+$/, ""),
+  ),
+  title: {
+    default: "Jiecai 杰财 — 中文协助报警",
+    template: "%s | Jiecai 杰财",
+  },
   description:
     "本平台旨在帮助在美华人用中文说明遭遇，由志愿者协助完成正式报警和求助。",
 };

@@ -15,7 +15,8 @@ const messages = {
   zh: {
     brand: "杰财网",
     brandLatin: "Jiecai",
-    betaBadge: "内测",
+    betaBadge: "内测 Closed Beta",
+    betaBadgeShort: "内测",
     partnerTagline: "让我们的声音被听见",
     headline: "用中文说清楚，志愿者协助你报警",
     subhead:
@@ -23,6 +24,8 @@ const messages = {
     volunteer: "我是志愿者",
     volunteerHint: "我想提供帮助，一起传递善意",
     volunteerCta: "加入志愿者",
+    joinHelpCta: "我可以帮忙",
+    volunteersApplyCta: "我可以帮忙",
     needHelp: "我需要帮助",
     needHelpHint: "我想寻求帮助，我们在这里",
     needHelpCta: "请求帮助",
@@ -71,7 +74,8 @@ const messages = {
   en: {
     brand: "Jiecai",
     brandLatin: "Jiecai",
-    betaBadge: "Beta",
+    betaBadge: "Closed Beta",
+    betaBadgeShort: "Beta",
     partnerTagline: "Let our voices be heard",
     headline: "Explain clearly in Chinese — volunteers help you report to police",
     subhead:
@@ -79,6 +83,8 @@ const messages = {
     volunteer: "I am a volunteer",
     volunteerHint: "I want to help and pass on kindness",
     volunteerCta: "Join as a volunteer",
+    joinHelpCta: "I can help",
+    volunteersApplyCta: "I can help",
     needHelp: "I need help",
     needHelpHint: "I want to ask for help — we are here",
     needHelpCta: "Request help",

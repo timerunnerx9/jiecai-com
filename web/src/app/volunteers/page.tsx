@@ -4,6 +4,8 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useAuth } from "@/lib/auth";
+import { CONTACT_EMAIL, CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
+import { useI18n } from "@/lib/i18n";
 
 const faqItems = [
   {
@@ -26,6 +28,7 @@ const faqItems = [
 
 export default function VolunteersRecruitmentPage() {
   const { user, loading } = useAuth();
+  const { t } = useI18n();
   const ctaHref = !loading && user ? "/volunteer" : "/login?next=/volunteer";
 
   return (
@@ -102,8 +105,16 @@ export default function VolunteersRecruitmentPage() {
             登录后填写志愿者资料，即可进入互助工作台。请先阅读本页职责与限制。
           </p>
           <Link href={ctaHref} className="btn-primary inline-flex w-full justify-center sm:w-auto">
-            申请成为志愿者 →
+            {t("volunteersApplyCta")} →
           </Link>
+          {hasContactEmail ? (
+            <p className="text-sm leading-7 text-[var(--muted)]">
+              联系我们：{" "}
+              <a href={CONTACT_MAILTO} className="font-medium text-[var(--navy)] underline-offset-2 hover:underline">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
+          ) : null}
         </section>
       </section>
       <SiteFooter />

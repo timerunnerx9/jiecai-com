@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { CONTACT_EMAIL, CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
+
+export const metadata: Metadata = {
+  title: "常见问题",
+  description: "杰财网常见问题：求助是否需注册、志愿者做什么、是否保证立案。",
+};
 
 export default function FaqPage() {
   return (
@@ -30,6 +37,18 @@ export default function FaqPage() {
               不能保证。本平台由志愿者提供援助，尽力协助整理情况与正式报警，但不保证一定能成功立案或获得警方受理。
             </p>
           </div>
+          {hasContactEmail ? (
+            <div>
+              <p className="font-semibold">如何联系我们？</p>
+              <p className="text-[var(--muted)]">
+                发送邮件至{" "}
+                <a href={CONTACT_MAILTO} className="font-medium text-[var(--navy)] underline-offset-2 hover:underline">
+                  {CONTACT_EMAIL}
+                </a>
+                。
+              </p>
+            </div>
+          ) : null}
         </div>
       </section>
       <SiteFooter />

@@ -584,7 +584,6 @@ func (s *server) handleGetHelp(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	u := auth.UserFromContext(r.Context())
 	var in help.UpdateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "无效请求")
@@ -603,10 +602,7 @@ func (s *server) handleUpdateHelp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
-	if detail, joinErr := s.help.Join(id, u.ID, s.volunteerDisplayName(u)); joinErr == nil {
-		writeJSON(w, http.StatusOK, detail)
-		return
-	}
+	// Status updates must not silently join the volunteer; use POST .../join.
 	writeJSON(w, http.StatusOK, item)
 }
 
