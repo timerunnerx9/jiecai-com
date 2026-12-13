@@ -5,7 +5,6 @@ import { LegalDisclaimer } from "@/components/LegalDisclaimer";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useAuth } from "@/lib/auth";
-import { CONTACT_EMAIL, CONTACT_MAILTO, hasContactEmail } from "@/lib/contact";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const doKeys: MessageKey[] = [
@@ -115,14 +114,6 @@ export default function VolunteersRecruitmentPage() {
           <Link href={ctaHref} className="btn-primary inline-flex w-full justify-center sm:w-auto">
             {ctaLabel} →
           </Link>
-          {hasContactEmail ? (
-            <p className="text-sm leading-7 text-[var(--muted)]">
-              {t("volunteersContact")}{" "}
-              <a href={CONTACT_MAILTO} className="font-medium text-[var(--navy)] underline-offset-2 hover:underline">
-                {CONTACT_EMAIL}
-              </a>
-            </p>
-          ) : null}
         </section>
       </section>
       <SiteFooter />
