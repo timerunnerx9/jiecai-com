@@ -4,8 +4,8 @@ The API does not read this directory.
 
 When `DATABASE_URL` is set, startup applies the SQL embedded from
 [`../internal/store/migrations/`](../internal/store/migrations/) in filename
-order (`001_init.sql`, `002_feature_requests.sql`, then
-`003_email_lower_unique.sql`) and records each filename in
+order (`001_init.sql`, `002_feature_requests.sql`, `003_email_lower_unique.sql`,
+then `004_user_profile.sql`) and records each filename in
 `schema_migrations`. That is the schema an empty Neon database `jiecai`
 receives. No manual SQL is required.
 

@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
+import { UserAvatarMenu } from "@/components/UserAvatarMenu";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 export function SiteHeader() {
-  const router = useRouter();
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { t, locale, availableLocales, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
 
@@ -122,16 +122,7 @@ export function SiteHeader() {
             {t("contact")}
           </a>
           {user ? (
-            <button
-              type="button"
-              className="btn-ghost px-2 py-1 text-sm"
-              onClick={() => {
-                logout();
-                router.push("/");
-              }}
-            >
-              {t("logout")}
-            </button>
+            <UserAvatarMenu compact />
           ) : (
             <Link
               href={`/login?next=${encodeURIComponent(pathname || "/")}`}
@@ -193,17 +184,7 @@ export function SiteHeader() {
                 {t("contact")}
               </a>
               {user ? (
-                <button
-                  type="button"
-                  className="btn-secondary w-full"
-                  onClick={() => {
-                    logout();
-                    setOpen(false);
-                    router.push("/");
-                  }}
-                >
-                  {t("logout")}
-                </button>
+                <UserAvatarMenu onNavigate={() => setOpen(false)} />
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(pathname || "/")}`}

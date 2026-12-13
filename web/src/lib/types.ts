@@ -5,6 +5,9 @@ export type User = {
   phone?: string;
   authProvider: string;
   isVolunteer: boolean;
+  locale?: string;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type RequestNote = {
