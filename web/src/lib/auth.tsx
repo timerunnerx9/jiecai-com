@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { api } from "./api";
-import type { User } from "./types";
+import type { User, VolunteerStatus } from "./types";
 
 const TOKEN_KEY = "jiecai_token";
 
@@ -49,9 +49,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const { user: next } = await api.me(saved);
+      const { user: next, volunteerStatus, isAdmin } = await api.me(saved);
       setToken(saved);
-      setUser(next);
+      setUser({
+        ...next,
+        volunteerStatus: (volunteerStatus as VolunteerStatus | undefined) || next.volunteerStatus || "",
+        isAdmin: Boolean(isAdmin),
+      });
     } catch {
       localStorage.removeItem(TOKEN_KEY);
       setToken(null);

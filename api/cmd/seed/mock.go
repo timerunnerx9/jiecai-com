@@ -166,8 +166,8 @@ func insertVolunteers(st *store.Store) error {
 	for _, r := range rows {
 		t := mustTime(r.created)
 		_, err := st.Exec(`
-			INSERT INTO volunteers (user_id, full_name, phone, email, state, city, languages, bio, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			INSERT INTO volunteers (user_id, full_name, phone, email, state, city, languages, bio, status, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', $9, $10)
 			ON CONFLICT (user_id) DO NOTHING`,
 			r.userID, r.fullName, r.phone, r.email, r.state, r.city, r.languages, r.bio, t, t,
 		)

@@ -111,7 +111,29 @@ export const api = {
     });
   },
   me(token: string) {
-    return request<{ user: User }>("/me", {}, token);
+    return request<{ user: User; volunteerStatus?: string; isAdmin?: boolean }>(
+      "/me",
+      {},
+      token,
+    );
+  },
+  listAdminVolunteers(token: string, status?: string) {
+    const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
+    return request<{ items: Volunteer[] }>(`/admin/volunteers${qs}`, {}, token);
+  },
+  approveVolunteer(token: string, id: string) {
+    return request<Volunteer>(
+      `/admin/volunteers/${id}/approve`,
+      { method: "POST", body: "{}" },
+      token,
+    );
+  },
+  rejectVolunteer(token: string, id: string) {
+    return request<Volunteer>(
+      `/admin/volunteers/${id}/reject`,
+      { method: "POST", body: "{}" },
+      token,
+    );
   },
   updateMe(
     token: string,

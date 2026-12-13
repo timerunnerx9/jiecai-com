@@ -73,6 +73,7 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 		City:      city,
 		Languages: strings.TrimSpace(in.Languages),
 		Bio:       strings.TrimSpace(in.Bio),
+		Status:    store.VolunteerStatusPending,
 		CreatedAt: time.Now().UTC(),
 	}
 	if err := s.store.UpsertVolunteer(v); err != nil {
@@ -85,5 +86,16 @@ func (s *Service) Signup(userID string, in SignupInput) (*store.Volunteer, error
 }
 
 func (s *Service) Get(userID string) (*store.Volunteer, error) {
+	return s.store.GetVolunteer(userID)
+}
+
+func (s *Service) List(status string) ([]store.Volunteer, error) {
+	return s.store.ListVolunteers(status)
+}
+
+func (s *Service) SetStatus(userID, status string) (*store.Volunteer, error) {
+	if err := s.store.SetVolunteerStatus(userID, status); err != nil {
+		return nil, err
+	}
 	return s.store.GetVolunteer(userID)
 }

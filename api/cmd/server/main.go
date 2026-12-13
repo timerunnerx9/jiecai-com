@@ -30,6 +30,7 @@ type server struct {
 	help      *help.Service
 	volunteer *volunteer.Service
 	store     *store.Store
+	admins    map[string]struct{}
 }
 
 func main() {
@@ -45,19 +46,60 @@ func main() {
 	log.Printf("db driver=%s", st.Driver())
 
 	wechatCfg := auth.LoadWeChatConfig()
-	s := &server{
-		auth:      auth.NewService(st),
-		wechat:    auth.NewWeChatOAuth(wechatCfg),
-		help:      help.NewService(st),
-		volunteer: volunteer.NewService(st),
-		store:     st,
-	}
+	s := newServer(st, wechatCfg)
 	if wechatCfg.Enabled() {
 		log.Printf("wechat oauth enabled (appid=%s)", wechatCfg.AppID)
 	} else {
 		log.Printf("wechat oauth disabled — set WECHAT_APP_ID and WECHAT_APP_SECRET")
 	}
+	if len(s.admins) > 0 {
+		log.Printf("admin emails configured (%d)", len(s.admins))
+	}
 
+	r := s.routes()
+	addr := listenAddr()
+	log.Printf("jiecai api listening on %s (driver=%s)", addr, st.Driver())
+	if err := http.ListenAndServe(addr, r); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func newServer(st *store.Store, wechatCfg auth.WeChatConfig) *server {
+	return &server{
+		auth:      auth.NewService(st),
+		wechat:    auth.NewWeChatOAuth(wechatCfg),
+		help:      help.NewService(st),
+		volunteer: volunteer.NewService(st),
+		store:     st,
+		admins:    loadAdminEmails(),
+	}
+}
+
+func loadAdminEmails() map[string]struct{} {
+	raw := strings.TrimSpace(os.Getenv("JIECAI_ADMIN_EMAILS"))
+	out := make(map[string]struct{})
+	if raw == "" {
+		return out
+	}
+	for _, part := range strings.Split(raw, ",") {
+		email := strings.ToLower(strings.TrimSpace(part))
+		if email == "" {
+			continue
+		}
+		out[email] = struct{}{}
+	}
+	return out
+}
+
+func (s *server) isAdminEmail(email string) bool {
+	if len(s.admins) == 0 {
+		return false
+	}
+	_, ok := s.admins[strings.ToLower(strings.TrimSpace(email))]
+	return ok
+}
+
+func (s *server) routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
@@ -119,7 +161,7 @@ func main() {
 			priv.Get("/volunteer/me", s.handleVolunteerMe)
 
 			priv.Group(func(vol chi.Router) {
-				vol.Use(s.requireVolunteer)
+				vol.Use(s.requireApprovedVolunteer)
 				vol.Get("/help-requests", s.handleListHelp)
 				vol.Get("/help-requests/{id}", s.handleGetHelp)
 				vol.Patch("/help-requests/{id}", s.handleUpdateHelp)
@@ -127,14 +169,17 @@ func main() {
 				vol.Post("/help-requests/{id}/join", s.handleJoinHelp)
 				vol.Get("/volunteer/stats", s.handleVolunteerStats)
 			})
+
+			priv.Group(func(adm chi.Router) {
+				adm.Use(s.requireAdmin)
+				adm.Get("/admin/volunteers", s.handleAdminListVolunteers)
+				adm.Post("/admin/volunteers/{id}/approve", s.handleAdminApproveVolunteer)
+				adm.Post("/admin/volunteers/{id}/reject", s.handleAdminRejectVolunteer)
+			})
 		})
 	})
 
-	addr := listenAddr()
-	log.Printf("jiecai api listening on %s (driver=%s)", addr, st.Driver())
-	if err := http.ListenAndServe(addr, r); err != nil {
-		log.Fatal(err)
-	}
+	return r
 }
 
 // listenAddr uses JIECAI_ADDR when it is set, so a local override stays on
@@ -221,11 +266,36 @@ func (s *server) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
-func (s *server) requireVolunteer(next http.Handler) http.Handler {
+func (s *server) requireApprovedVolunteer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := auth.UserFromContext(r.Context())
 		if u == nil || !u.IsVolunteer {
 			writeError(w, http.StatusForbidden, "仅志愿者可访问")
+			return
+		}
+		v, err := s.store.GetVolunteer(u.ID)
+		if err != nil {
+			writeError(w, http.StatusForbidden, "仅志愿者可访问")
+			return
+		}
+		switch v.Status {
+		case store.VolunteerStatusApproved:
+			next.ServeHTTP(w, r)
+		case store.VolunteerStatusPending:
+			writeError(w, http.StatusForbidden, "志愿者资格待审核，通过后方可访问求助信息")
+		case store.VolunteerStatusRejected:
+			writeError(w, http.StatusForbidden, "志愿者申请未通过，无法访问求助信息")
+		default:
+			writeError(w, http.StatusForbidden, "志愿者资格待审核，通过后方可访问求助信息")
+		}
+	})
+}
+
+func (s *server) requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u := auth.UserFromContext(r.Context())
+		if u == nil || !s.isAdminEmail(u.Email) {
+			writeError(w, http.StatusForbidden, "仅管理员可访问")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -372,6 +442,11 @@ func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 	if locale == "" {
 		locale = "zh"
 	}
+	volunteerStatus := ""
+	if v, err := s.store.GetVolunteer(u.ID); err == nil && v != nil {
+		volunteerStatus = v.Status
+	}
+	isAdmin := s.isAdminEmail(u.Email)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": auth.PublicUser{
 			ID:           u.ID,
@@ -384,6 +459,8 @@ func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 			CreatedAt:    u.CreatedAt,
 			UpdatedAt:    u.UpdatedAt,
 		},
+		"volunteerStatus": volunteerStatus,
+		"isAdmin":         isAdmin,
 	})
 }
 
@@ -629,6 +706,41 @@ func (s *server) handleVolunteerMe(w http.ResponseWriter, r *http.Request) {
 	v, err := s.volunteer.Get(u.ID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "尚未完成志愿者注册")
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *server) handleAdminListVolunteers(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	items, err := s.volunteer.List(status)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "加载失败")
+		return
+	}
+	if items == nil {
+		items = []store.Volunteer{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *server) handleAdminApproveVolunteer(w http.ResponseWriter, r *http.Request) {
+	s.handleAdminSetVolunteerStatus(w, r, store.VolunteerStatusApproved)
+}
+
+func (s *server) handleAdminRejectVolunteer(w http.ResponseWriter, r *http.Request) {
+	s.handleAdminSetVolunteerStatus(w, r, store.VolunteerStatusRejected)
+}
+
+func (s *server) handleAdminSetVolunteerStatus(w http.ResponseWriter, r *http.Request, status string) {
+	id := chi.URLParam(r, "id")
+	v, err := s.volunteer.SetStatus(id, status)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "未找到志愿者")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "更新失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, v)

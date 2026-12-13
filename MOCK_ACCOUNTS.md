@@ -6,7 +6,7 @@
 
 | Role | Email | Password | Notes |
 |------|-------|----------|--------|
-| Volunteer | `volunteer@jiecai.test` | `password123` | Already a volunteer (CA / San Jose). Login → 互助工作台 |
+| Volunteer | `volunteer@jiecai.test` | `password123` | Approved volunteer (CA / San Jose). Login → 互助工作台 |
 | User | `user@jiecai.test` | `password123` | Regular account (not a volunteer) |
 | Test | `test@jiecai.com` | `password123` | Regular account (not a volunteer). Same public demo password as the rows above |
 
